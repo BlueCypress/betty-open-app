@@ -1,0 +1,31 @@
+{
+  "name": "betty-client-open-app",
+  "private": true,
+  "description": "Betty Local Open App — monorepo for @bluecypress/betty-client (standalone HTTP/SSE client), @bluecypress/betty-core (config, policy settings, entity record seeding & install/upgrade/teardown hooks), and @bluecypress/betty-server (local Loop agent, actions & boot middleware).",
+  "license": "ISC",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/BlueCypress/betty-open-app"
+  },
+  "workspaces": [
+    "packages/client",
+    "packages/core",
+    "packages/server"
+  ],
+  "scripts": {
+    "change": "changeset",
+    "version": "changeset version",
+    "build": "npm run build -w @bluecypress/betty-client && npm run build -w @bluecypress/betty-core && npm run build -w @bluecypress/betty-server",
+    "test": "npm run test -w @bluecypress/betty-client && npm run test -w @bluecypress/betty-core && npm run test -w @bluecypress/betty-server",
+    "watch:client": "npm run watch -w @bluecypress/betty-client",
+    "watch:core": "npm run watch -w @bluecypress/betty-core",
+    "watch:server": "npm run watch -w @bluecypress/betty-server",
+    "mj:migrate:convert": "mj migrate convert --split --source-dir ./migrations --output-dir ./migrations-pg --schema betty_client"
+  },
+  "devDependencies": {
+    "@changesets/cli": "^2.31.0",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.10"
+  }
+}

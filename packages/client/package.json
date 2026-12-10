@@ -1,0 +1,37 @@
+{
+  "name": "@bluecypress/betty-client",
+  "type": "module",
+  "version": "0.1.0",
+  "description": "Standalone HTTP/SSE client for Betty Cloud Public API v1 (/betty/v1/*) with legacy Betty Bot (betty-api.tasio.co) fallback. Zero MemberJunction dependencies so it can be used both by Betty Local Open App and multi-tenant integrations such as Izzy.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "/dist"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "watch": "tsc --watch",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "author": "BlueCypress",
+  "license": "ISC",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/BlueCypress/betty-open-app"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.10"
+  }
+}

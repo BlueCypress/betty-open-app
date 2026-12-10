@@ -1,0 +1,68 @@
+{
+  "manifestVersion": 1,
+  "name": "betty-client",
+  "displayName": "Betty Local",
+  "description": "Installs the Betty Local AI agent — a full MemberJunction Loop agent backed by Betty Cloud's Public API (/betty/v1/*) with native MJ Docs/Slides/Sheets artifact tools, Explorer client tools, and policy-governed local data & agent delegation.",
+  "version": "0.1.0",
+  "license": "ISC",
+  "icon": "fa-solid fa-book-open",
+  "color": "#264FAF",
+  "publisher": {
+    "name": "BlueCypress"
+  },
+  "repository": "https://github.com/BlueCypress/betty-open-app",
+  "mjVersionRange": ">=6.3.0-edge.0 <7.0.0",
+  "schema": {
+    "name": "betty_client",
+    "createIfNotExists": true
+  },
+  "migrations": {
+    "directory": "migrations",
+    "engine": "skyway"
+  },
+  "packages": {
+    "server": [
+      {
+        "name": "@bluecypress/betty-server",
+        "role": "bootstrap",
+        "startupExport": "registerBetty"
+      }
+    ]
+  },
+  "configuration": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "baseUrl": {
+          "type": "string",
+          "title": "Betty API Base URL",
+          "description": "Betty Public API root including version (e.g. https://<host>/betty/v1), or https://betty-api.tasio.co for legacy Betty. Stored together with the API key in the MJ \"Betty API\" (API Key with Endpoint) credential."
+        },
+        "apiKey": {
+          "type": "string",
+          "title": "Betty API Key",
+          "format": "password",
+          "description": "Tenant-scoped Betty API key. Stored encrypted together with the endpoint URL in the MJ \"Betty API\" (API Key with Endpoint) credential."
+        }
+      },
+      "required": [
+        "baseUrl",
+        "apiKey"
+      ]
+    }
+  },
+  "hooks": {
+    "postInstallModule": "@bluecypress/betty-core/setup",
+    "postUpgradeModule": "@bluecypress/betty-core/upgrade",
+    "preRemoveModule": "@bluecypress/betty-core/teardown"
+  },
+  "categories": [
+    "ai"
+  ],
+  "tags": [
+    "betty",
+    "ai",
+    "knowledge-base",
+    "assistant"
+  ]
+}

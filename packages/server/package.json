@@ -1,0 +1,65 @@
+{
+  "name": "@bluecypress/betty-server",
+  "type": "module",
+  "version": "0.1.0",
+  "description": "Betty Local Open App server runtime — BettyLocalAgent (policy-gated MJ Loop agent), Betty Cloud actions (Ask, Search, Summarize), branch-safe history filtering, and BettyMiddleware boot self-heal.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "/dist"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "watch": "tsc --watch",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "author": "BlueCypress",
+  "license": "ISC",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/BlueCypress/betty-open-app"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@bluecypress/betty-client": "0.1.0",
+    "@bluecypress/betty-core": "0.1.0"
+  },
+  "peerDependencies": {
+    "@memberjunction/actions": "^6.3.0-edge.0",
+    "@memberjunction/actions-base": "^6.3.0-edge.0",
+    "@memberjunction/ai": "^6.3.0-edge.0",
+    "@memberjunction/ai-agents": "^6.3.0-edge.0",
+    "@memberjunction/ai-core-plus": "^6.3.0-edge.0",
+    "@memberjunction/core": "^6.3.0-edge.0",
+    "@memberjunction/core-entities": "^6.3.0-edge.0",
+    "@memberjunction/credentials": "^6.3.0-edge.0",
+    "@memberjunction/global": "^6.3.0-edge.0",
+    "@memberjunction/server": "^6.3.0-edge.0",
+    "@memberjunction/sqlserver-dataprovider": "^6.3.0-edge.0"
+  },
+  "devDependencies": {
+    "@memberjunction/actions": "6.3.0-edge.4",
+    "@memberjunction/actions-base": "6.3.0-edge.4",
+    "@memberjunction/ai": "6.3.0-edge.4",
+    "@memberjunction/ai-agents": "6.3.0-edge.4",
+    "@memberjunction/ai-core-plus": "6.3.0-edge.4",
+    "@memberjunction/core": "6.3.0-edge.4",
+    "@memberjunction/core-entities": "6.3.0-edge.4",
+    "@memberjunction/credentials": "6.3.0-edge.4",
+    "@memberjunction/global": "6.3.0-edge.4",
+    "@memberjunction/server": "6.3.0-edge.4",
+    "@memberjunction/sqlserver-dataprovider": "6.3.0-edge.4",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.10"
+  }
+}

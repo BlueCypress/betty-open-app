@@ -1,0 +1,62 @@
+{
+  "name": "@bluecypress/betty-core",
+  "type": "module",
+  "version": "0.1.0",
+  "description": "Betty Local Open App shared foundation — config & API key resolution, fail-closed policy settings (betty_client.Setting), entity-layer record seeding/reconciliation, and in-process install/upgrade/teardown hooks.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./setup": {
+      "types": "./dist/setup.d.ts",
+      "default": "./dist/setup.js"
+    },
+    "./upgrade": {
+      "types": "./dist/upgrade.d.ts",
+      "default": "./dist/upgrade.js"
+    },
+    "./teardown": {
+      "types": "./dist/teardown.d.ts",
+      "default": "./dist/teardown.js"
+    }
+  },
+  "files": [
+    "/dist"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "watch": "tsc --watch",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "author": "BlueCypress",
+  "license": "ISC",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/BlueCypress/betty-open-app"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@bluecypress/betty-client": "0.1.0"
+  },
+  "peerDependencies": {
+    "@memberjunction/core": "^6.3.0-edge.0",
+    "@memberjunction/core-entities": "^6.3.0-edge.0",
+    "@memberjunction/credentials": "^6.3.0-edge.0",
+    "@memberjunction/global": "^6.3.0-edge.0"
+  },
+  "devDependencies": {
+    "@memberjunction/core": "6.3.0-edge.4",
+    "@memberjunction/core-entities": "6.3.0-edge.4",
+    "@memberjunction/credentials": "6.3.0-edge.4",
+    "@memberjunction/global": "6.3.0-edge.4",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.10"
+  }
+}
