@@ -1,0 +1,176 @@
+<div class="betty-admin-page">
+  <header class="betty-admin-header">
+    <div>
+      <h1 class="betty-admin-title">Betty Local Policy &amp; Settings</h1>
+      <p class="betty-admin-subtitle">
+        Control whether Betty Local may read local MemberJunction records or delegate to other local agents.
+      </p>
+    </div>
+    <div class="betty-admin-actions">
+      <button
+        mjButton
+        variant="secondary"
+        size="md"
+        type="button"
+        [disabled]="IsLoading || IsSaving || !HasUnsavedChanges"
+        (click)="OnReset()"
+      >
+        Reset
+      </button>
+      <button
+        mjButton
+        variant="primary"
+        size="md"
+        type="button"
+        [disabled]="IsLoading || IsSaving || !Capabilities.CanSave || !HasUnsavedChanges"
+        (click)="OnSave()"
+      >
+        @if (IsSaving) {
+          Saving…
+        } @else {
+          Save Policy
+        }
+      </button>
+    </div>
+  </header>
+
+  @if (LoadError) {
+    <div class="betty-banner betty-banner-error" role="alert">
+      <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+      <span>{{ LoadError }}</span>
+    </div>
+  }
+
+  @if (SaveError) {
+    <div class="betty-banner betty-banner-error" role="alert">
+      <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+      <span>{{ SaveError }}</span>
+    </div>
+  }
+
+  @if (SaveSuccess) {
+    <div class="betty-banner betty-banner-success" role="status">
+      <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+      <span>{{ SaveSuccess }}</span>
+    </div>
+  }
+
+  @if (Capabilities.DisabledReason && !IsLoading) {
+    <div class="betty-banner betty-banner-warning" role="status">
+      <i class="fa-solid fa-lock" aria-hidden="true"></i>
+      <span>{{ Capabilities.DisabledReason }}</span>
+    </div>
+  }
+
+  @for (warning of ParseWarnings; track warning) {
+    <div class="betty-banner betty-banner-warning" role="alert">
+      <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+      <span>{{ warning }}</span>
+    </div>
+  }
+
+  @if (IsLoading) {
+    <div class="betty-card betty-loading">
+      <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+      <span>Loading Betty Local settings…</span>
+    </div>
+  } @else if (Capabilities.CanView) {
+    <section class="betty-card">
+      <div class="betty-section-head">
+        <h2>Local MJ Data Access</h2>
+        <span class="betty-pill" [class.betty-pill-active]="FormState.AllowLocalDataReads">
+          {{ FormState.AllowLocalDataReads ? 'Enabled (local-read-only)' : 'Disabled (fail-closed)' }}
+        </span>
+      </div>
+
+      <div class="betty-banner betty-banner-warning">
+        <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+        <span>
+          <strong>Data-egress notice:</strong> Even read-only tools (<code>Scoped Search</code>, <code>Get Record</code>)
+          place local database rows into LLM prompts, and those rows may influence outbound <code>Betty - Ask</code>
+          queries logged in Betty Cloud Insights. Keep this OFF unless explicitly approved for your tenant.
+        </span>
+      </div>
+
+      <label class="betty-toggle-row">
+        <input
+          type="checkbox"
+          class="mj-checkbox"
+          aria-label="Allow Betty Local to read local MJ records"
+          [checked]="FormState.AllowLocalDataReads"
+          [disabled]="!Capabilities.CanSave || IsSaving"
+          (change)="OnLocalDataReadsToggle($any($event.target).checked)"
+        />
+        <div>
+          <div class="betty-toggle-label">Allow local MJ data reads (<code>allowLocalDataReads</code>)</div>
+          <div class="betty-toggle-desc">
+            Permits <code>Scoped Search</code> and <code>Get Record</code> under the signed-in user's RLS/FLS permissions
+            (sets <code>dataSharingLevel = 'local-read-only'</code>).
+          </div>
+        </div>
+      </label>
+    </section>
+
+    <section class="betty-card">
+      <div class="betty-section-head">
+        <h2>Delegated Local Agents Allowlist</h2>
+        <span class="betty-pill">{{ FormState.AllowedDelegatedAgents.length }} allowed</span>
+      </div>
+
+      <p class="betty-section-desc">
+        Choose which local MJ agents Betty Local may invoke via <code>Execute Agent</code> or conversation handoff.
+        Unchecked agents are blocked at runtime so row-reading agents like <code>Query Builder</code> cannot bypass
+        the local data switch above.
+      </p>
+
+      @if (SelectedRowReadingAgents.length > 0) {
+        <div class="betty-banner betty-banner-warning" role="alert">
+          <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+          <span>
+            Row-reading agent(s) allowlisted: <strong>{{ SelectedRowReadingAgents.join(', ') }}</strong>.
+            These agents can return local database rows into Betty Local's prompt context.
+          </span>
+        </div>
+      }
+
+      @if (AvailableAgents.length === 0) {
+        <p class="betty-empty">No other active local MJ agents found.</p>
+      } @else {
+        <div class="betty-agent-grid">
+          @for (agent of AvailableAgents; track agent.ID) {
+            <label class="betty-agent-item" [class.betty-agent-selected]="IsAgentAllowed(agent.Name)">
+              <input
+                type="checkbox"
+                class="mj-checkbox"
+                [attr.aria-label]="'Allow delegating to ' + agent.Name"
+                [checked]="IsAgentAllowed(agent.Name)"
+                [disabled]="!Capabilities.CanSave || IsSaving"
+                (change)="OnAgentToggle(agent.Name, $any($event.target).checked)"
+              />
+              <div class="betty-agent-meta">
+                <div class="betty-agent-name-row">
+                  <span class="betty-agent-name">{{ agent.Name }}</span>
+                  @if (agent.IsRowReader) {
+                    <span class="betty-risk-badge">Reads DB rows</span>
+                  }
+                </div>
+                @if (agent.Description) {
+                  <span class="betty-agent-desc">{{ agent.Description }}</span>
+                }
+              </div>
+            </label>
+          }
+        </div>
+      }
+    </section>
+
+    <section class="betty-card betty-card-subtle">
+      <h2>Connection &amp; Credentials</h2>
+      <p class="betty-section-desc">
+        Betty Local's endpoint URL and tenant API key are stored encrypted together in MJ's
+        <strong>Credentials</strong> store under <code>Betty API</code> (type <code>API Key with Endpoint</code>).
+        Edit that credential in MJ Explorer to rotate your key or update your Betty Cloud URL without redeploying.
+      </p>
+    </section>
+  }
+</div>

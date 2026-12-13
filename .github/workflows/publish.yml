@@ -1,0 +1,130 @@
+name: Release & publish to npm
+
+# Triggered when next merges to main, or manually via workflow_dispatch.
+# Uses @changesets/cli ("fixed": [["@bluecypress/betty-*"]]) to version all four
+# packages in lockstep, sync mj-app.json version + mjVersionRange, build, publish
+# to npm, tag vX.Y.Z on main, and merge main back into next.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+
+concurrency:
+  group: release-betty-open-app
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Release & publish
+    runs-on: ubuntu-latest
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          fetch-tags: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: 'https://registry.npmjs.org'
+          cache: npm
+
+      - name: Install workspace
+        run: npm install --legacy-peer-deps
+
+      - name: Set up git credentials
+        run: |
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config --global user.name "GitHub Actions"
+          TOKEN="${REPO_PAT:-$GITHUB_TOKEN}"
+          git remote set-url origin "https://x-access-token:${TOKEN}@github.com/BlueCypress/betty-open-app.git"
+        env:
+          REPO_PAT: ${{ secrets.BETTY_OPEN_APP_GH_BOT_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Version packages
+        run: npm run version
+
+      - name: Sync mj-app.json
+        run: |
+          set -euo pipefail
+          VERSION="$(jq -r .version packages/core/package.json)"
+          jq --arg v "$VERSION" '.version = $v' mj-app.json > mj-app.tmp && mv mj-app.tmp mj-app.json
+          echo "Updated mj-app.json version to $VERSION"
+
+          MJ_RAW="$(jq -r '.peerDependencies["@memberjunction/core"]' packages/core/package.json)"
+          MJ_RANGE="$(node -e '
+            const raw = process.argv[1];
+            const alts = raw.split("||").map(s => s.trim()).filter(Boolean);
+            const mins = alts.map(a => {
+              const m = a.match(/\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?/);
+              if (!m) { console.error(`Cannot parse version from alternative: ${JSON.stringify(a)}`); process.exit(1); }
+              return m[0];
+            });
+            const nums = v => v.split("-")[0].split(".").map(Number);
+            const byAsc = (a, b) => { const [x, y] = [nums(a), nums(b)]; return x[0]-y[0] || x[1]-y[1] || x[2]-y[2]; };
+            const floor = [...mins].sort(byAsc)[0];
+            const cap = Math.max(...mins.map(v => nums(v)[0])) + 1;
+            const parts = [`>=${floor} <${cap}.0.0`];
+            for (let i = 0; i < alts.length; i++) {
+              if (mins[i].includes("-")) parts.push(alts[i]);
+            }
+            process.stdout.write(parts.join(" || "));
+          ' "$MJ_RAW")"
+          jq --arg range "$MJ_RANGE" '.mjVersionRange = $range' mj-app.json > mj-app.tmp && mv mj-app.tmp mj-app.json
+          echo "Updated mj-app.json mjVersionRange to $MJ_RANGE (from peer: $MJ_RAW)"
+
+      - name: Build, test, and validate manifest
+        run: |
+          npm run build
+          npm test
+          npm run validate:manifest
+
+      - name: Publish to npm
+        run: npx changeset publish
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Get version string
+        id: version
+        run: |
+          VERSION="v$(jq -r .version packages/core/package.json)"
+          echo "Release for version $VERSION" >> "$GITHUB_STEP_SUMMARY"
+          echo "VERSION=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Commit, tag, and push release
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.version.outputs.VERSION }}"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to commit — nothing was versioned."
+          else
+            git commit -m "chore(release): ${VERSION} [skip ci]"
+          fi
+          if git rev-parse -q --verify "refs/tags/${VERSION}" >/dev/null; then
+            echo "Tag ${VERSION} already exists — reusing it."
+          else
+            git tag "${VERSION}"
+          fi
+          git push origin HEAD:main --tags
+
+      - name: Merge main back to next
+        run: |
+          set -euo pipefail
+          git fetch origin next
+          git checkout next
+          git merge -X theirs origin/main --no-ff -m "chore: merge main back to next after ${{ steps.version.outputs.VERSION }} release [skip ci]"
+          npm install --package-lock-only --legacy-peer-deps
+          if [ -n "$(git status --porcelain package-lock.json)" ]; then
+            git add package-lock.json
+            git commit -m "chore: update package-lock.json after ${{ steps.version.outputs.VERSION }} release [skip ci]"
+          fi
+          git push origin next

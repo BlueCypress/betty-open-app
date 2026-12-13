@@ -1,17 +1,15 @@
 {
-  "$schema": "https://unpkg.com/@changesets/config@3.0.0/schema.json",
+  "$schema": "https://unpkg.com/@changesets/config@3.1.2/schema.json",
   "changelog": "@changesets/cli/changelog",
-  "commit": false,
+  "commit": true,
   "fixed": [
     [
-      "@bluecypress/betty-client",
-      "@bluecypress/betty-core",
-      "@bluecypress/betty-server"
+      "@bluecypress/betty-*"
     ]
   ],
   "linked": [],
   "access": "public",
-  "baseBranch": "next",
+  "baseBranch": "main",
   "updateInternalDependencies": "patch",
   "ignore": []
 }

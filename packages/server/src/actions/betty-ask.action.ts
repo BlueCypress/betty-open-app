@@ -3,6 +3,11 @@ import type { ActionResultSimple, RunActionParams } from '@memberjunction/action
 import { RegisterClass } from '@memberjunction/global';
 import type { BettyClient } from '@bluecypress/betty-client';
 import {
+    defaultConversationThreadStore,
+    extractBettyRuntimeContext,
+    type ConversationThreadStore,
+} from '../conversation-thread-store.js';
+import {
     createConfiguredBettyClient,
     getStringParam,
     mapBettyErrorToActionResult,
@@ -13,6 +18,13 @@ import {
  * `Betty - Ask` action — sends a question to Betty Cloud (`POST /betty/v1/messages`, with
  * automatic legacy `betty-api.tasio.co` fallback) and returns the grounded markdown response
  * plus structured source references.
+ *
+ * When invoked inside `BettyLocalAgent`:
+ * - Resolves and persists `(MJConversationID, BranchKey) -> BettyConversationID` via
+ *   `betty_client.ConversationThread` so message regenerations/edits start clean remote threads.
+ * - Uses SSE streaming (`stream: true`) when a live progress callback is present, relaying
+ *   Betty Cloud `progress` events to MJ Explorer.
+ * - Forwards `params.AbortSignal` to cancel in-flight HTTP/SSE requests on timeout/abort.
  */
 @RegisterClass(BaseAction, 'BettyAskAction')
 export class BettyAskAction extends BaseAction {
@@ -27,7 +39,18 @@ export class BettyAskAction extends BaseAction {
         }
 
         const contextText = getStringParam(params, 'Context');
-        const bettyConversationId = getStringParam(params, 'BettyConversationID');
+        const runtime = extractBettyRuntimeContext(params.Context);
+        const threadStore = this.getThreadStore();
+
+        let bettyConversationId = getStringParam(params, 'BettyConversationID');
+        if (!bettyConversationId && runtime.mjConversationId && runtime.branchKey && params.ContextUser) {
+            bettyConversationId = await threadStore.findBettyConversationId(
+                runtime.mjConversationId,
+                runtime.branchKey,
+                params.ContextUser,
+                params.Provider,
+            );
+        }
 
         try {
             const { client, failure } = await this.resolveClient(params);
@@ -40,7 +63,22 @@ export class BettyAskAction extends BaseAction {
                 conversationId: bettyConversationId,
                 endUserId: params.ContextUser?.ID,
                 context: contextText ? { text: contextText } : undefined,
+                signal: params.AbortSignal,
+                stream: Boolean(runtime.onProgress),
+                onProgress: runtime.onProgress
+                    ? (evt) => runtime.onProgress!(evt.message, evt.stage)
+                    : undefined,
             });
+
+            if (result.conversationId && runtime.mjConversationId && runtime.branchKey && params.ContextUser) {
+                await threadStore.saveBettyConversationId(
+                    runtime.mjConversationId,
+                    runtime.branchKey,
+                    result.conversationId,
+                    params.ContextUser,
+                    params.Provider,
+                );
+            }
 
             setOutputParam(params, 'Response', result.response);
             setOutputParam(params, 'References', result.references);
@@ -69,5 +107,9 @@ export class BettyAskAction extends BaseAction {
 
     protected resolveClient(params: RunActionParams): Promise<{ client?: BettyClient; failure?: ActionResultSimple }> {
         return createConfiguredBettyClient(params);
+    }
+
+    protected getThreadStore(): ConversationThreadStore {
+        return defaultConversationThreadStore;
     }
 }

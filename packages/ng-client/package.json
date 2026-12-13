@@ -1,0 +1,50 @@
+{
+  "name": "@bluecypress/betty-ng-client",
+  "version": "0.1.0",
+  "description": "Betty Local Open App — Angular Explorer admin UI for configuring Betty Local data-sharing policy and delegated-agent allowlists.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "ngc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@angular/common": "^21.1.3",
+    "@angular/core": "^21.1.3",
+    "@angular/forms": "^21.1.3",
+    "@memberjunction/core": "^6.3.0-edge.0",
+    "@memberjunction/core-entities": "^6.3.0-edge.0",
+    "@memberjunction/global": "^6.3.0-edge.0",
+    "@memberjunction/ng-shared": "^6.3.0-edge.0",
+    "@memberjunction/ng-ui-components": "^6.3.0-edge.0"
+  },
+  "devDependencies": {
+    "@angular/common": "^21.1.3",
+    "@angular/compiler": "^21.1.3",
+    "@angular/compiler-cli": "^21.1.3",
+    "@angular/core": "^21.1.3",
+    "@angular/forms": "^21.1.3",
+    "@memberjunction/ng-shared": "^6.3.0-edge.0",
+    "@memberjunction/ng-ui-components": "^6.3.0-edge.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.0"
+  },
+  "license": "ISC",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/BlueCypress/betty-open-app"
+  }
+}

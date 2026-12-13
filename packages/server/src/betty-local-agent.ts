@@ -8,6 +8,7 @@ import type {
 import { LogStatus } from '@memberjunction/core';
 import { RegisterClass } from '@memberjunction/global';
 import {
+    BETTY_ASK_ACTION_NAME,
     BETTY_LOCAL_DRIVER_CLASS,
     canDelegateToAgent,
     canUseLocalDataTools,
@@ -15,6 +16,12 @@ import {
     loadBettyClientSettings,
     type ResolvedBettyClientSettings,
 } from '@bluecypress/betty-core';
+import {
+    computeBranchKey,
+    filterActiveBranchMessages,
+    type BranchableConversationMessage,
+} from './conversation-history-filter.js';
+import type { BettyActionRuntimeContext } from './conversation-thread-store.js';
 
 export interface PolicyEvaluationResult {
     allowed: boolean;
@@ -93,6 +100,35 @@ export function evaluateBettyHandoffPolicy(
     return { allowed: true };
 }
 
+/**
+ * Derives a deterministic branch key for an agent execution so Betty Cloud threads stay
+ * isolated across Explorer regenerations and edits.
+ *
+ * Uses MJ 6.3's native `ConversationBranchID` when present, falling back to hashing the
+ * live on-branch message lineage via {@link computeBranchKey}.
+ */
+export function resolveBettyBranchKey(params: Pick<ExecuteAgentParams, 'ConversationBranchID' | 'conversationMessages'>): string {
+    if (params.ConversationBranchID?.trim()) {
+        return `branch:${params.ConversationBranchID.trim().toLowerCase()}`;
+    }
+
+    const rawMessages = params.conversationMessages ?? [];
+    const history: BranchableConversationMessage[] = rawMessages.map((msg) => {
+        const rec = msg as unknown as {
+            role: string;
+            content: unknown;
+            metadata?: BranchableConversationMessage['metadata'];
+        };
+        return {
+            role: rec.role,
+            content: rec.content,
+            metadata: rec.metadata,
+        };
+    });
+
+    return computeBranchKey(filterActiveBranchMessages(history));
+}
+
 function extractTargetAgentName(actionParams: Record<string, unknown> | undefined): string | undefined {
     if (!actionParams) {
         return undefined;
@@ -108,13 +144,11 @@ function extractTargetAgentName(actionParams: Record<string, unknown> | undefine
 /**
  * `BettyLocalAgent` — Local MJ Loop agent registered via `@RegisterClass(BaseAgent, 'BettyLocalAgent')`.
  *
- * Extends MJ's standard Loop `BaseAgent` with fail-closed runtime policy enforcement over
- * `betty_client.Setting`:
- * - Blocks local MJ data-read actions (`Scoped Search`, `Get Record`, etc.) unless opted in.
- * - Blocks `Execute Agent` calls and handoffs to any agent outside `allowedDelegatedAgents`
- *   (closing the `Query Builder` row-read bypass).
- * - Leaves Betty Cloud tools (`Betty - Ask`, `Betty - Search Knowledge Base`, `Betty - Summarize Sources`),
- *   native MJ Docs/Slides/Sheets artifact tools, and Explorer navigation always available.
+ * Extends MJ's standard Loop `BaseAgent` with:
+ * - Fail-closed runtime policy enforcement over `betty_client.Setting` (blocking local MJ data reads
+ *   and `Execute Agent`/handoff targets outside `allowedDelegatedAgents`).
+ * - Branch-safe Betty Cloud thread context + live SSE progress callback wiring onto `params.context.__bettyRuntime`
+ *   when dispatching `Betty - Ask`.
  */
 @RegisterClass(BaseAgent, BETTY_LOCAL_DRIVER_CLASS)
 export class BettyLocalAgent extends BaseAgent {
@@ -128,6 +162,7 @@ export class BettyLocalAgent extends BaseAgent {
         const actions = nextStep.actions ?? [];
         if (actions.length > 0 && params.contextUser) {
             const settings = await this.loadPolicySettings(params);
+            let invokesBettyAsk = false;
             for (const act of actions) {
                 const verdict = evaluateBettyActionPolicy(
                     act.name,
@@ -145,6 +180,13 @@ export class BettyLocalAgent extends BaseAgent {
                         newPayload: nextStep.newPayload ?? currentPayload,
                     };
                 }
+                if (act.name.trim().toLowerCase() === BETTY_ASK_ACTION_NAME.toLowerCase()) {
+                    invokesBettyAsk = true;
+                }
+            }
+
+            if (invokesBettyAsk) {
+                this.attachBettyRuntimeContext(params);
             }
         }
         return super.validateActionsNextStep(params, nextStep, currentPayload, agentRun, currentStep);
@@ -176,7 +218,30 @@ export class BettyLocalAgent extends BaseAgent {
         return super.validateHandoffNextStep(params, nextStep, currentPayload, agentRun, currentStep);
     }
 
+    protected attachBettyRuntimeContext(params: ExecuteAgentParams): void {
+        const runtime: BettyActionRuntimeContext = {
+            mjConversationId: params.conversationId,
+            branchKey: resolveBettyBranchKey(params),
+            onProgress: params.onProgress
+                ? (message, stage) => {
+                      params.onProgress!({
+                          step: 'action_execution',
+                          message,
+                          displayMode: 'live',
+                          metadata: stage ? { source: BETTY_ASK_ACTION_NAME, stage } : { source: BETTY_ASK_ACTION_NAME },
+                      });
+                  }
+                : undefined,
+        };
+        const baseContext =
+            params.context && typeof params.context === 'object'
+                ? { ...(params.context as Record<string, unknown>) }
+                : {};
+        baseContext.__bettyRuntime = runtime;
+        params.context = baseContext;
+    }
+
     protected loadPolicySettings(params: ExecuteAgentParams): Promise<ResolvedBettyClientSettings> {
-        return loadBettyClientSettings(params.contextUser!);
+        return loadBettyClientSettings(params.contextUser!, this.ProviderToUse);
     }
 }

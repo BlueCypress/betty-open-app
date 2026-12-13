@@ -5,9 +5,8 @@ import { BettyAskAction } from './actions/betty-ask.action.js';
 import { BettySearchAction } from './actions/betty-search.action.js';
 import { BettySummarizeAction } from './actions/betty-summarize.action.js';
 
-export * from '@bluecypress/betty-client';
-export * from '@bluecypress/betty-core';
 export * from './conversation-history-filter.js';
+export * from './conversation-thread-store.js';
 export * from './betty-local-agent.js';
 export * from './betty-middleware.js';
 export * from './actions/betty-ask.action.js';

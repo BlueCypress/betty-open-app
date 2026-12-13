@@ -1,4 +1,4 @@
-import type { UserInfo } from '@memberjunction/core';
+import type { IMetadataProvider, UserInfo } from '@memberjunction/core';
 import { CredentialEngine } from '@memberjunction/credentials';
 import { detectBettyApiVersion, type BettyApiVersion } from '@bluecypress/betty-client';
 
@@ -56,9 +56,10 @@ export function getBettyEnvConfig(): BettyClientRuntimeConfig {
  */
 export async function resolveBettyCredentialValues(
     contextUser: UserInfo,
+    provider?: IMetadataProvider,
 ): Promise<BettyCredentialPayload | null> {
     try {
-        await CredentialEngine.Instance.Config(false, contextUser);
+        await CredentialEngine.Instance.Config(false, contextUser, provider);
         const resolved = await CredentialEngine.Instance.GetCredential<Record<string, string>>(
             BETTY_CREDENTIAL_NAME,
             {
@@ -91,9 +92,10 @@ export async function resolveBettyCredentialValues(
  */
 export async function resolveBettyConnection(
     contextUser: UserInfo,
+    provider?: IMetadataProvider,
 ): Promise<BettyClientRuntimeConfig> {
     const envCfg = getBettyEnvConfig();
-    const stored = await resolveBettyCredentialValues(contextUser);
+    const stored = await resolveBettyCredentialValues(contextUser, provider);
 
     const storedBaseUrl = stored?.endpoint || stored?.baseUrl;
     const baseUrl = storedBaseUrl ?? envCfg.baseUrl;
@@ -113,7 +115,10 @@ export async function resolveBettyConnection(
 /**
  * Convenience helper returning only the resolved Betty API key.
  */
-export async function resolveBettyApiKey(contextUser: UserInfo): Promise<string | undefined> {
-    const conn = await resolveBettyConnection(contextUser);
+export async function resolveBettyApiKey(
+    contextUser: UserInfo,
+    provider?: IMetadataProvider,
+): Promise<string | undefined> {
+    const conn = await resolveBettyConnection(contextUser, provider);
     return conn.apiKey;
 }

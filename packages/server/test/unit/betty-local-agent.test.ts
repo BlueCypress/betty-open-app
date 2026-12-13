@@ -1,13 +1,17 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import type { ExecuteAgentParams } from '@memberjunction/ai-core-plus';
 import {
     computeBranchKey,
     filterActiveBranchMessages,
     type BranchableConversationMessage,
 } from '../../src/conversation-history-filter.js';
 import {
+    BettyLocalAgent,
     evaluateBettyActionPolicy,
     evaluateBettyHandoffPolicy,
+    resolveBettyBranchKey,
 } from '../../src/betty-local-agent.js';
+import { extractBettyRuntimeContext } from '../../src/conversation-thread-store.js';
 import {
     DEFAULT_BETTY_CLIENT_SETTINGS,
     parseBettyClientSettings,
@@ -81,5 +85,40 @@ describe('conversation-history-filter (branch safety)', () => {
         ];
 
         expect(computeBranchKey(branchA)).not.toBe(computeBranchKey(branchB));
+    });
+
+    it('resolveBettyBranchKey prefers native ConversationBranchID and wires __bettyRuntime context', () => {
+        expect(resolveBettyBranchKey({ ConversationBranchID: 'BRANCH-ABC-123' })).toBe('branch:branch-abc-123');
+
+        const onProgress = vi.fn();
+        const origContext = { existingFlag: true };
+        const params = {
+            conversationId: 'CONV-77',
+            ConversationBranchID: 'BR-9',
+            onProgress,
+            context: origContext,
+        } as unknown as ExecuteAgentParams;
+
+        class TestBettyAgent extends BettyLocalAgent {
+            public attachForTest(p: ExecuteAgentParams): void {
+                this.attachBettyRuntimeContext(p);
+            }
+        }
+        new TestBettyAgent().attachForTest(params);
+
+        // Did not mutate caller's original context object
+        expect((origContext as Record<string, unknown>).__bettyRuntime).toBeUndefined();
+
+        const runtime = extractBettyRuntimeContext(params.context);
+        expect(runtime.mjConversationId).toBe('CONV-77');
+        expect(runtime.branchKey).toBe('branch:br-9');
+        runtime.onProgress?.('Searching Betty...', 'retrieval');
+        expect(onProgress).toHaveBeenCalledWith(
+            expect.objectContaining({
+                step: 'action_execution',
+                message: 'Searching Betty...',
+                displayMode: 'live',
+            }),
+        );
     });
 });

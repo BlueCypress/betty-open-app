@@ -1,0 +1,207 @@
+.betty-admin-page {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  color: var(--mj-text-primary);
+}
+
+.betty-admin-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.betty-admin-title {
+  margin: 0 0 4px 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: var(--mj-text-primary);
+}
+
+.betty-admin-subtitle {
+  margin: 0;
+  color: var(--mj-text-secondary);
+  font-size: 0.92rem;
+}
+
+.betty-admin-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.betty-card {
+  background: var(--mj-bg-surface-card);
+  border: 1px solid var(--mj-border-default);
+  border-radius: 10px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.betty-card-subtle {
+  background: var(--mj-bg-surface-sunken);
+}
+
+.betty-card h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--mj-text-primary);
+}
+
+.betty-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.betty-section-desc {
+  margin: 0;
+  color: var(--mj-text-secondary);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.betty-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  background: var(--mj-bg-surface-sunken);
+  color: var(--mj-text-secondary);
+  border: 1px solid var(--mj-border-default);
+}
+
+.betty-pill-active {
+  background: var(--mj-status-warning-bg);
+  color: var(--mj-status-warning-text);
+  border-color: var(--mj-status-warning-border);
+}
+
+.betty-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  border: 1px solid var(--mj-border-default);
+}
+
+.betty-banner-warning {
+  background: var(--mj-status-warning-bg);
+  color: var(--mj-status-warning-text);
+  border-color: var(--mj-status-warning-border);
+}
+
+.betty-banner-error {
+  background: var(--mj-status-error-bg);
+  color: var(--mj-status-error-text);
+  border-color: var(--mj-status-error-border);
+}
+
+.betty-banner-success {
+  background: var(--mj-status-success-bg);
+  color: var(--mj-status-success-text);
+  border-color: var(--mj-status-success-border);
+}
+
+.betty-toggle-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  cursor: pointer;
+}
+
+.betty-toggle-label {
+  font-weight: 600;
+  color: var(--mj-text-primary);
+  margin-bottom: 2px;
+}
+
+.betty-toggle-desc {
+  font-size: 0.86rem;
+  color: var(--mj-text-secondary);
+}
+
+.betty-agent-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+.betty-agent-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--mj-border-default);
+  background: var(--mj-bg-surface);
+  cursor: pointer;
+}
+
+.betty-agent-selected {
+  border-color: var(--mj-brand-primary);
+  background: color-mix(in srgb, var(--mj-brand-primary) 8%, var(--mj-bg-surface));
+}
+
+.betty-agent-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.betty-agent-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.betty-agent-name {
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--mj-text-primary);
+}
+
+.betty-agent-desc {
+  font-size: 0.8rem;
+  color: var(--mj-text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.betty-risk-badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--mj-status-warning-bg);
+  color: var(--mj-status-warning-text);
+  border: 1px solid var(--mj-status-warning-border);
+}
+
+.betty-loading {
+  flex-direction: row;
+  align-items: center;
+  color: var(--mj-text-secondary);
+}
+
+.betty-empty {
+  margin: 0;
+  color: var(--mj-text-muted);
+  font-size: 0.9rem;
+}

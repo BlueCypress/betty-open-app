@@ -21,11 +21,19 @@
     "engine": "skyway"
   },
   "packages": {
+    "prefix": "@bluecypress/betty-",
     "server": [
       {
         "name": "@bluecypress/betty-server",
         "role": "bootstrap",
         "startupExport": "registerBetty"
+      }
+    ],
+    "client": [
+      {
+        "name": "@bluecypress/betty-ng-client",
+        "role": "components",
+        "startupExport": "LoadBettyAdminResources"
       }
     ]
   },

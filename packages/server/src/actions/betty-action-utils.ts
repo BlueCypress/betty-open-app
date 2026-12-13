@@ -81,7 +81,7 @@ export async function createConfiguredBettyClient(
         };
     }
 
-    const conn = await resolveBettyConnection(params.ContextUser);
+    const conn = await resolveBettyConnection(params.ContextUser, params.Provider);
     if (!conn.baseUrl) {
         return {
             failure: {

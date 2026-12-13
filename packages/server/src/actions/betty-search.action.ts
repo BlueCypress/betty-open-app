@@ -33,7 +33,7 @@ export class BettySearchAction extends BaseAction {
                 return failure!;
             }
 
-            const result = await client.search({ query, limit });
+            const result = await client.search({ query, limit, signal: params.AbortSignal });
             setOutputParam(params, 'Results', result.results);
 
             return {

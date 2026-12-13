@@ -41,7 +41,7 @@ export class BettySummarizeAction extends BaseAction {
                 return failure!;
             }
 
-            const result = await client.summarize({ query, contentItemIds });
+            const result = await client.summarize({ query, contentItemIds, signal: params.AbortSignal });
             setOutputParam(params, 'Summaries', result.summaries);
 
             return {
