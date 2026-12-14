@@ -23,6 +23,7 @@ function makeParams(
 const noopThreadStore: ConversationThreadStore = {
     findBettyConversationId: vi.fn().mockResolvedValue(undefined),
     saveBettyConversationId: vi.fn().mockResolvedValue(undefined),
+    isOwnedByUser: vi.fn().mockResolvedValue(false),
 };
 
 class TestAskAction extends BettyAskAction {
@@ -103,6 +104,7 @@ describe('Betty Cloud actions', () => {
         const threadStore: ConversationThreadStore = {
             findBettyConversationId: vi.fn().mockResolvedValue('betty-branch-conv-42'),
             saveBettyConversationId: vi.fn().mockResolvedValue(undefined),
+            isOwnedByUser: vi.fn().mockResolvedValue(true),
         };
         const progressUpdates: Array<{ msg: string; stage?: string }> = [];
         const ac = new AbortController();
@@ -155,6 +157,69 @@ describe('Betty Cloud actions', () => {
             'branch:br-2',
             'betty-branch-conv-42',
             params.ContextUser,
+            undefined,
+        );
+    });
+
+    it('BettyAskAction rejects missing ContextUser, ignores spoofed BettyConversationID in conversation, and blocks unowned standalone IDs', async () => {
+        const client = {
+            sendMessage: vi.fn().mockResolvedValue({
+                conversationId: 'betty-server-owned',
+                messageId: 'betty-msg-1',
+                response: 'Safe answer.',
+                references: [],
+            }),
+        } as unknown as BettyClient;
+
+        const threadStore: ConversationThreadStore = {
+            findBettyConversationId: vi.fn().mockResolvedValue('betty-server-owned'),
+            saveBettyConversationId: vi.fn().mockResolvedValue(undefined),
+            isOwnedByUser: vi.fn().mockResolvedValue(false),
+        };
+
+        const action = new TestAskAction(client, threadStore);
+
+        // 1. Missing ContextUser fails closed
+        const noUser = await action.runForTest(
+            makeParams([{ Name: 'Question', Value: 'Hello' }], { ContextUser: undefined as unknown as UserInfo }),
+        );
+        expect(noUser.Success).toBe(false);
+        expect(noUser.ResultCode).toBe('UNAUTHORIZED');
+
+        // 2. Spoofed BettyConversationID param is ignored when MJ conversation runtime context is present
+        const inConv = await action.runForTest(
+            makeParams(
+                [
+                    { Name: 'Question', Value: 'Hello' },
+                    { Name: 'BettyConversationID', Value: 'victim-betty-thread-999' },
+                ],
+                {
+                    Context: {
+                        __bettyRuntime: {
+                            mjConversationId: 'MJ-CONV-1',
+                            branchKey: 'branch:br-1',
+                        },
+                    },
+                },
+            ),
+        );
+        expect(inConv.Success).toBe(true);
+        expect(client.sendMessage).toHaveBeenCalledWith(
+            expect.objectContaining({ conversationId: 'betty-server-owned' }),
+        );
+
+        // 3. Standalone call passing unowned BettyConversationID fails closed
+        const spoofedStandalone = await action.runForTest(
+            makeParams([
+                { Name: 'Question', Value: 'Hello' },
+                { Name: 'BettyConversationID', Value: 'victim-betty-thread-999' },
+            ]),
+        );
+        expect(spoofedStandalone.Success).toBe(false);
+        expect(spoofedStandalone.ResultCode).toBe('UNAUTHORIZED');
+        expect(threadStore.isOwnedByUser).toHaveBeenCalledWith(
+            'victim-betty-thread-999',
+            expect.objectContaining({ ID: 'USER-1234' }),
             undefined,
         );
     });

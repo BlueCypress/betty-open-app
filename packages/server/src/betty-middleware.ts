@@ -1,7 +1,7 @@
 import { LogError, LogStatus, Metadata } from '@memberjunction/core';
 import { RegisterClass } from '@memberjunction/global';
 import { BaseServerMiddleware, type ServerMiddlewareContext } from '@memberjunction/server';
-import { UserCache } from '@memberjunction/sqlserver-dataprovider';
+import { UserCache } from '@memberjunction/generic-database-provider';
 import {
     BETTY_CREDENTIAL_NAME,
     BETTY_CREDENTIAL_TYPE,

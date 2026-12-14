@@ -29,6 +29,14 @@ import {
 @RegisterClass(BaseAction, 'BettyAskAction')
 export class BettyAskAction extends BaseAction {
     protected async InternalRunAction(params: RunActionParams): Promise<ActionResultSimple> {
+        if (!params.ContextUser?.ID) {
+            return {
+                Success: false,
+                ResultCode: 'UNAUTHORIZED',
+                Message: 'Betty - Ask requires an authenticated ContextUser.',
+            };
+        }
+
         const question = getStringParam(params, 'Question');
         if (!question) {
             return {
@@ -42,14 +50,33 @@ export class BettyAskAction extends BaseAction {
         const runtime = extractBettyRuntimeContext(params.Context);
         const threadStore = this.getThreadStore();
 
-        let bettyConversationId = getStringParam(params, 'BettyConversationID');
-        if (!bettyConversationId && runtime.mjConversationId && runtime.branchKey && params.ContextUser) {
+        let bettyConversationId: string | undefined;
+        if (runtime.mjConversationId && runtime.branchKey) {
+            // Always resolve server-side from the caller-verified (UserID, MJConversationID, BranchKey) mapping;
+            // never trust an LLM/caller-supplied BettyConversationID override inside an MJ conversation.
             bettyConversationId = await threadStore.findBettyConversationId(
                 runtime.mjConversationId,
                 runtime.branchKey,
                 params.ContextUser,
                 params.Provider,
             );
+        } else {
+            const requestedConversationId = getStringParam(params, 'BettyConversationID');
+            if (requestedConversationId) {
+                const owned = await threadStore.isOwnedByUser(
+                    requestedConversationId,
+                    params.ContextUser,
+                    params.Provider,
+                );
+                if (!owned) {
+                    return {
+                        Success: false,
+                        ResultCode: 'UNAUTHORIZED',
+                        Message: 'BettyConversationID is not owned by the current user.',
+                    };
+                }
+                bettyConversationId = requestedConversationId;
+            }
         }
 
         try {

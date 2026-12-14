@@ -47,6 +47,9 @@ export const BETTY_TEMPLATE_CONTENT_ID = '002B8234-70D7-4813-925E-22D2DE34AABE';
 export const BETTY_PROMPT_ID = 'F871F519-973F-46F0-935C-4F897DFD8996';
 export const BETTY_AGENT_PROMPT_ID = 'EEF8EFD4-A6FD-4EFA-BF84-F6594281EFF2';
 
+export const BETTY_ADMIN_APP_ID = '1CDEB91B-407E-4F10-9A5E-3D62C0764865';
+export const BETTY_ADMIN_ROLE_ID = 'D389CAEC-B317-4D81-9CA4-C0050EF70BE5';
+
 export const BETTY_ASK_ACTION_NAME = 'Betty - Ask';
 export const BETTY_SEARCH_ACTION_NAME = 'Betty - Search Knowledge Base';
 export const BETTY_SUMMARIZE_ACTION_NAME = 'Betty - Summarize Sources';
@@ -384,6 +387,14 @@ export async function removeBettyRecords(
     } catch (err) {
         log(`  ⚠ Could not remove "${BETTY_CREDENTIAL_NAME}" credential: ${err instanceof Error ? err.message : String(err)}`);
     }
+
+    // 4. Clean up Betty Admin application and Betty Administrator role (SQL Server & PostgreSQL parity)
+    await deleteMatching(provider, 'MJ: Application Entities', `ApplicationID='${BETTY_ADMIN_APP_ID}'`, contextUser, log);
+    await deleteMatching(provider, 'MJ: Application Roles', `ApplicationID='${BETTY_ADMIN_APP_ID}'`, contextUser, log);
+    await deleteMatching(provider, 'MJ: User Applications', `ApplicationID='${BETTY_ADMIN_APP_ID}'`, contextUser, log);
+    await deleteMatching(provider, 'MJ: Applications', `ID='${BETTY_ADMIN_APP_ID}'`, contextUser, log);
+    await deleteMatching(provider, 'MJ: Entity Permissions', `RoleID='${BETTY_ADMIN_ROLE_ID}'`, contextUser, log);
+    await deleteMatching(provider, 'MJ: Roles', `ID='${BETTY_ADMIN_ROLE_ID}'`, contextUser, log);
 }
 
 async function ensureBettyActions(
@@ -422,11 +433,8 @@ async function ensureBettyActions(
             action.CategoryID = categoryId;
         }
         if (isNew || action.Dirty) {
-            if (await action.Save()) {
-                log(`✓ ${isNew ? 'Created' : 'Reconciled'} action "${seed.name}".`);
-            } else {
-                LogError(`[betty-client] Failed to save action "${seed.name}": ${action.LatestResult?.CompleteMessage ?? 'unknown error'}`);
-            }
+            await saveEntityOrThrow(action, `action "${seed.name}"`);
+            log(`✓ ${isNew ? 'Created' : 'Reconciled'} action "${seed.name}".`);
         }
 
         for (const p of seed.params) {
@@ -453,7 +461,7 @@ async function ensureBettyActions(
             param.IsRequired = p.isRequired;
             param.Description = p.description;
             if (paramIsNew || param.Dirty) {
-                await param.Save();
+                await saveEntityOrThrow(param, `action param "${seed.name}.${p.name}"`);
             }
         }
 
@@ -478,7 +486,7 @@ async function ensureBettyActions(
             row.IsSuccess = rc.isSuccess;
             row.Description = rc.description;
             if (rcIsNew || row.Dirty) {
-                await row.Save();
+                await saveEntityOrThrow(row, `action result code "${seed.name}.${rc.resultCode}"`);
             }
         }
     }
@@ -508,15 +516,12 @@ async function ensureBettyPromptStack(
     tpl.IsActive = true;
     tpl.UserID = contextUser.ID;
     if (tplIsNew || tpl.Dirty) {
-        if (await tpl.Save()) {
-            log(`✓ ${tplIsNew ? 'Created' : 'Reconciled'} template "${BETTY_LOCAL_TEMPLATE_NAME}".`);
-        } else {
-            LogError(`[betty-client] Failed to save template: ${tpl.LatestResult?.CompleteMessage ?? 'unknown error'}`);
-        }
+        await saveEntityOrThrow(tpl, `template "${BETTY_LOCAL_TEMPLATE_NAME}"`);
+        log(`✓ ${tplIsNew ? 'Created' : 'Reconciled'} template "${BETTY_LOCAL_TEMPLATE_NAME}".`);
     }
 
     // Template Content
-    const contentTypeId = await lookupSingleIdByName(rv, 'MJ: Template Content Types', 'Text', contextUser);
+    const contentTypeId = await requireSingleIdByName(rv, 'MJ: Template Content Types', 'Text', contextUser);
     const tcRes = await rv.RunView<MJTemplateContentEntity>(
         { EntityName: 'MJ: Template Contents', ExtraFilter: `ID='${BETTY_TEMPLATE_CONTENT_ID}'`, ResultType: 'entity_object' },
         contextUser,
@@ -529,18 +534,16 @@ async function ensureBettyPromptStack(
         tc.ID = BETTY_TEMPLATE_CONTENT_ID;
     }
     tc.TemplateID = BETTY_TEMPLATE_ID;
-    if (contentTypeId) {
-        tc.TypeID = contentTypeId;
-    }
+    tc.TypeID = contentTypeId;
     tc.TemplateText = BETTY_LOCAL_SYSTEM_PROMPT;
     tc.Priority = 1;
     tc.IsActive = true;
     if (tcIsNew || tc.Dirty) {
-        await tc.Save();
+        await saveEntityOrThrow(tc, `template content "${BETTY_LOCAL_TEMPLATE_NAME}"`);
     }
 
     // AI Prompt
-    const promptTypeId = await lookupSingleIdByName(rv, 'MJ: AI Prompt Types', 'Chat', contextUser);
+    const promptTypeId = await requireSingleIdByName(rv, 'MJ: AI Prompt Types', 'Chat', contextUser);
     const promptRes = await rv.RunView<MJAIPromptEntity>(
         { EntityName: 'MJ: AI Prompts', ExtraFilter: `ID='${BETTY_PROMPT_ID}'`, ResultType: 'entity_object' },
         contextUser,
@@ -555,19 +558,14 @@ async function ensureBettyPromptStack(
     prompt.Name = BETTY_LOCAL_PROMPT_NAME;
     prompt.Description = 'System prompt for the Betty Local Loop agent.';
     prompt.TemplateID = BETTY_TEMPLATE_ID;
-    if (promptTypeId) {
-        prompt.TypeID = promptTypeId;
-    }
+    prompt.TypeID = promptTypeId;
     prompt.Status = 'Active';
     prompt.ResponseFormat = 'JSON';
     prompt.PromptRole = 'System';
     prompt.PromptPosition = 'First';
     if (promptIsNew || prompt.Dirty) {
-        if (await prompt.Save()) {
-            log(`✓ ${promptIsNew ? 'Created' : 'Reconciled'} AI Prompt "${BETTY_LOCAL_PROMPT_NAME}".`);
-        } else {
-            LogError(`[betty-client] Failed to save AI Prompt: ${prompt.LatestResult?.CompleteMessage ?? 'unknown error'}`);
-        }
+        await saveEntityOrThrow(prompt, `AI Prompt "${BETTY_LOCAL_PROMPT_NAME}"`);
+        log(`✓ ${promptIsNew ? 'Created' : 'Reconciled'} AI Prompt "${BETTY_LOCAL_PROMPT_NAME}".`);
     }
 
     // By-name AI Prompt Models lookup: skip any model missing in this client's MJ version.
@@ -616,9 +614,8 @@ async function ensurePromptModelsByName(
         link.ModelID = modelRow.ID;
         link.Priority = candidate.priority;
         link.Status = 'Active';
-        if (await link.Save()) {
-            log(`✓ Linked model "${candidate.modelName}" (priority ${candidate.priority}) to "${BETTY_LOCAL_PROMPT_NAME}".`);
-        }
+        await saveEntityOrThrow(link, `prompt model link "${candidate.modelName}"`);
+        log(`✓ Linked model "${candidate.modelName}" (priority ${candidate.priority}) to "${BETTY_LOCAL_PROMPT_NAME}".`);
     }
 }
 
@@ -628,7 +625,7 @@ async function ensureBettyAgent(
     log: (message: string) => void,
 ): Promise<void> {
     const rv = RunView.FromMetadataProvider(provider);
-    const loopTypeId = await lookupSingleIdByName(rv, 'MJ: AI Agent Types', 'Loop', contextUser);
+    const loopTypeId = await requireSingleIdByName(rv, 'MJ: AI Agent Types', 'Loop', contextUser);
     const categoryId = await lookupSingleIdByName(rv, 'MJ: AI Agent Categories', 'Assistant', contextUser);
 
     // Strictly look up by stable UUID (never by Name + DriverClass, which breaks when upgrading Flow -> Loop).
@@ -652,9 +649,7 @@ async function ensureBettyAgent(
     agent.Name = 'Betty';
     agent.Description =
         'Organizational knowledge assistant powered by Betty Cloud, running locally as a MemberJunction Loop agent with native MJ Docs/Slides/Sheets artifact tools and policy-governed local tools.';
-    if (loopTypeId) {
-        agent.TypeID = loopTypeId;
-    }
+    agent.TypeID = loopTypeId;
     if (categoryId) {
         agent.CategoryID = categoryId;
     }
@@ -670,11 +665,8 @@ async function ensureBettyAgent(
     agent.AgentTypePromptParams = BETTY_LOCAL_PROMPT_PARAMS;
 
     if (isNew || agent.Dirty) {
-        if (await agent.Save()) {
-            log(`✓ ${isNew ? 'Created' : 'Reconciled'} Betty Local AI Agent (${BETTY_AGENT_ID}, Loop/${BETTY_LOCAL_DRIVER_CLASS}).`);
-        } else {
-            LogError(`[betty-client] Failed to save Betty Local agent: ${agent.LatestResult?.CompleteMessage ?? 'unknown error'}`);
-        }
+        await saveEntityOrThrow(agent, `Betty Local AI Agent (${BETTY_AGENT_ID})`);
+        log(`✓ ${isNew ? 'Created' : 'Reconciled'} Betty Local AI Agent (${BETTY_AGENT_ID}, Loop/${BETTY_LOCAL_DRIVER_CLASS}).`);
     }
 }
 
@@ -706,7 +698,7 @@ async function ensureBettyAgentLinks(
     agentPrompt.ExecutionOrder = 0;
     agentPrompt.Status = 'Active';
     if (apIsNew || agentPrompt.Dirty) {
-        await agentPrompt.Save();
+        await saveEntityOrThrow(agentPrompt, 'Betty Local AI Agent Prompt link');
     }
 
     // 2. Existing action bindings on Betty agent
@@ -723,7 +715,9 @@ async function ensureBettyAgentLinks(
     // 2a. Betty's own 3 actions (fixed IDs)
     for (const binding of BETTY_AGENT_ACTION_BINDINGS) {
         const actionId = await lookupSingleIdByName(rv, 'MJ: Actions', binding.actionName, contextUser);
-        if (!actionId) continue;
+        if (!actionId) {
+            throw new Error(`[betty-client] Required action "${binding.actionName}" not found in MJ: Actions.`);
+        }
         let link = existingAgentActions.find((a) => UUIDsEqual(a.ID, binding.id) || UUIDsEqual(a.ActionID, actionId));
         const linkIsNew = !link;
         if (!link) {
@@ -735,7 +729,7 @@ async function ensureBettyAgentLinks(
         link.ActionID = actionId;
         link.Status = 'Active';
         if (linkIsNew || link.Dirty) {
-            await link.Save();
+            await saveEntityOrThrow(link, `Betty agent action link "${binding.actionName}"`);
         }
     }
 
@@ -747,7 +741,7 @@ async function ensureBettyAgentLinks(
         if (existing) {
             if (existing.Status !== 'Active') {
                 existing.Status = 'Active';
-                await existing.Save();
+                await saveEntityOrThrow(existing, `host action link "${actionName}"`);
             }
             continue;
         }
@@ -756,9 +750,8 @@ async function ensureBettyAgentLinks(
         link.AgentID = BETTY_AGENT_ID;
         link.ActionID = actionId;
         link.Status = 'Active';
-        if (await link.Save()) {
-            log(`✓ Bound host action "${actionName}" to Betty Local.`);
-        }
+        await saveEntityOrThrow(link, `host action link "${actionName}"`);
+        log(`✓ Bound host action "${actionName}" to Betty Local.`);
     }
 
     // 3. Client Tools
@@ -785,8 +778,33 @@ async function ensureBettyAgentLinks(
         link.ClientToolDefinitionID = toolDefId;
         link.IsRequired = false;
         link.Priority = i;
-        await link.Save();
+        await saveEntityOrThrow(link, `client tool link "${toolName}"`);
     }
+}
+
+async function saveEntityOrThrow(entity: BaseEntity, label: string): Promise<void> {
+    const saved = await entity.Save();
+    if (!saved) {
+        const detail = entity.LatestResult?.CompleteMessage ?? 'unknown error';
+        const msg = `[betty-client] Failed to save ${label}: ${detail}`;
+        LogError(msg);
+        throw new Error(msg);
+    }
+}
+
+async function requireSingleIdByName(
+    rv: RunView,
+    entityName: string,
+    name: string,
+    contextUser: UserInfo,
+): Promise<string> {
+    const id = await lookupSingleIdByName(rv, entityName, name, contextUser);
+    if (!id) {
+        const msg = `[betty-client] Required metadata record "${name}" not found in "${entityName}".`;
+        LogError(msg);
+        throw new Error(msg);
+    }
+    return id;
 }
 
 async function lookupSingleIdByName(

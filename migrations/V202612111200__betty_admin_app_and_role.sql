@@ -3,7 +3,7 @@
 --
 --   * Betty Administrator role — supplementary role (never auto-assigned at
 --     install; org admins can assign it in MJ User Management). Grants CRUD on
---     betty_client.Setting and read access to betty_client.ConversationThread.
+--     betty_client.Setting (ConversationThread remains strictly server-scoped).
 --   * Betty Admin application  — MJ Explorer app with a Settings nav tab
 --     (`BettyAdminSettingsResource`), accessible to Betty Administrator and
 --     Developer roles (DefaultForNewUser = 0). Sets SchemaAutoAddNewEntities to
@@ -138,24 +138,13 @@ BEGIN
 END
 GO
 
--- 5. EntityPermission grants for Betty Administrator
+-- 5. EntityPermission grants for Betty Administrator (CRUD on Setting only; ConversationThread is user-scoped server-side)
 INSERT INTO [${mjSchema}].[EntityPermission]
     ([EntityID], [RoleID], [Type], [CanRead], [CanCreate], [CanUpdate], [CanDelete], [__mj_CreatedAt], [__mj_UpdatedAt])
 SELECT CAST('EDFFD26B-677C-4CA3-BDFD-CABF874F6CDC' AS uniqueidentifier), CAST('D389CAEC-B317-4D81-9CA4-C0050EF70BE5' AS uniqueidentifier), 'Allow', 1, 1, 1, 1, GETUTCDATE(), GETUTCDATE()
 WHERE NOT EXISTS (
     SELECT 1 FROM [${mjSchema}].[EntityPermission]
     WHERE [EntityID] = CAST('EDFFD26B-677C-4CA3-BDFD-CABF874F6CDC' AS uniqueidentifier)
-      AND [RoleID] = CAST('D389CAEC-B317-4D81-9CA4-C0050EF70BE5' AS uniqueidentifier)
-      AND [Type] = 'Allow'
-);
-GO
-
-INSERT INTO [${mjSchema}].[EntityPermission]
-    ([EntityID], [RoleID], [Type], [CanRead], [CanCreate], [CanUpdate], [CanDelete], [__mj_CreatedAt], [__mj_UpdatedAt])
-SELECT CAST('44F5D40A-3A35-4CFC-8CC1-697122641878' AS uniqueidentifier), CAST('D389CAEC-B317-4D81-9CA4-C0050EF70BE5' AS uniqueidentifier), 'Allow', 1, 0, 0, 0, GETUTCDATE(), GETUTCDATE()
-WHERE NOT EXISTS (
-    SELECT 1 FROM [${mjSchema}].[EntityPermission]
-    WHERE [EntityID] = CAST('44F5D40A-3A35-4CFC-8CC1-697122641878' AS uniqueidentifier)
       AND [RoleID] = CAST('D389CAEC-B317-4D81-9CA4-C0050EF70BE5' AS uniqueidentifier)
       AND [Type] = 'Allow'
 );

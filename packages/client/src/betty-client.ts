@@ -243,104 +243,119 @@ export class BettyClient {
     }
 
     private async sendV1StreamingMessage(message: string, options: BettySendMessageOptions): Promise<BettyChatResponse> {
-        const res = await this.fetchWithTimeout(
-            joinBettyEndpoint(this.baseUrl, 'messages'),
-            {
-                method: 'POST',
-                headers: this.v1Headers('text/event-stream'),
-                body: JSON.stringify(this.buildV1ChatBody(message, options)),
-            },
-            options.timeoutMs ?? this.defaultTimeoutMs ?? DEFAULT_CHAT_TIMEOUT_MS,
-            options.signal,
-        );
-        if (!res.ok) {
-            await this.throwHttpError(res);
-        }
-        const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
-        if (!contentType.includes('text/event-stream') || !res.body) {
-            const data = await this.parseJsonResponse<BettyChatResponse>(res);
-            return {
-                conversationId: data.conversationId,
-                messageId: data.messageId,
-                response: data.response,
-                references: Array.isArray(data.references) ? data.references : [],
-                requestId: data.requestId ?? res.headers.get('x-betty-request-id') ?? undefined,
-            };
-        }
+        const timeoutMs = options.timeoutMs ?? this.defaultTimeoutMs ?? DEFAULT_CHAT_TIMEOUT_MS;
+        const lifecycle = this.createRequestLifecycle(timeoutMs, options.signal);
 
-        let streamedText = '';
-        let completed: BettyChatResponse | null = null;
-        let terminalError: BettyApiError | null = null;
-        const headerRequestId = res.headers.get('x-betty-request-id') ?? undefined;
-
-        await consumeBettySSEStream(res.body, (event) => {
-            if (event.type === 'progress') {
-                const msg = typeof event.message === 'string' ? event.message : '';
-                const stage = typeof event.stage === 'string' ? event.stage : undefined;
-                if (msg) {
-                    options.onProgress?.({ message: msg, stage });
-                }
-            } else if (event.type === 'delta') {
-                const chunk =
-                    typeof event.text === 'string'
-                        ? event.text
-                        : typeof event.delta === 'string'
-                          ? event.delta
-                          : typeof event.content === 'string'
-                            ? event.content
-                            : '';
-                if (chunk) {
-                    streamedText += chunk;
-                    options.onDelta?.(chunk);
-                }
-            } else if (event.type === 'complete') {
-                const payload = (event.data ?? event) as Partial<BettyChatResponse>;
-                completed = {
-                    conversationId: payload.conversationId,
-                    messageId: payload.messageId,
-                    response: typeof payload.response === 'string' ? payload.response : streamedText,
-                    references: Array.isArray(payload.references) ? payload.references : [],
-                    requestId: payload.requestId ?? headerRequestId,
+        try {
+            const res = await this.performFetch(
+                joinBettyEndpoint(this.baseUrl, 'messages'),
+                {
+                    method: 'POST',
+                    headers: this.v1Headers('text/event-stream'),
+                    body: JSON.stringify(this.buildV1ChatBody(message, options)),
+                },
+                lifecycle,
+                timeoutMs,
+            );
+            if (!res.ok) {
+                await this.throwHttpError(res);
+            }
+            const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
+            if (!contentType.includes('text/event-stream') || !res.body) {
+                const data = await this.parseJsonResponse<BettyChatResponse>(res);
+                return {
+                    conversationId: data.conversationId,
+                    messageId: data.messageId,
+                    response: data.response,
+                    references: Array.isArray(data.references) ? data.references : [],
+                    requestId: data.requestId ?? res.headers.get('x-betty-request-id') ?? undefined,
                 };
-            } else if (event.type === 'error') {
-                const rawErr = event.error;
-                const errObj =
-                    rawErr && typeof rawErr === 'object'
-                        ? (rawErr as { code?: string; message?: string; retryable?: boolean; requestId?: string })
-                        : undefined;
-                const code = normalizeErrorCode(typeof errObj?.code === 'string' ? errObj.code : undefined, 500);
-                const msg =
-                    (typeof errObj?.message === 'string' ? errObj.message : undefined) ||
-                    (typeof event.message === 'string' ? event.message : 'Betty stream returned an error.');
-                terminalError = new BettyApiError(code, msg, {
-                    retryable: typeof errObj?.retryable === 'boolean' ? errObj.retryable : false,
-                    requestId: (typeof errObj?.requestId === 'string' ? errObj.requestId : undefined) ?? headerRequestId,
-                });
             }
-        });
 
-        if (terminalError) {
-            throw terminalError;
-        }
-        if (completed) {
-            const finalResult = completed as BettyChatResponse;
-            if (!finalResult.response.trim()) {
-                throw new BettyApiError('agent_failed', 'Betty stream completed with no answer text.', {
-                    requestId: finalResult.requestId,
-                });
+            let streamedText = '';
+            let completed: BettyChatResponse | null = null;
+            let terminalError: BettyApiError | null = null;
+            const headerRequestId = res.headers.get('x-betty-request-id') ?? undefined;
+
+            try {
+                await consumeBettySSEStream(
+                    res.body,
+                    (event) => {
+                        if (event.type === 'progress') {
+                            const msg = typeof event.message === 'string' ? event.message : '';
+                            const stage = typeof event.stage === 'string' ? event.stage : undefined;
+                            if (msg) {
+                                options.onProgress?.({ message: msg, stage });
+                            }
+                        } else if (event.type === 'delta') {
+                            const chunk =
+                                typeof event.text === 'string'
+                                    ? event.text
+                                    : typeof event.delta === 'string'
+                                      ? event.delta
+                                      : typeof event.content === 'string'
+                                        ? event.content
+                                        : '';
+                            if (chunk) {
+                                streamedText += chunk;
+                                options.onDelta?.(chunk);
+                            }
+                        } else if (event.type === 'complete') {
+                            const payload = (event.data ?? event) as Partial<BettyChatResponse>;
+                            completed = {
+                                conversationId: payload.conversationId,
+                                messageId: payload.messageId,
+                                response: typeof payload.response === 'string' ? payload.response : streamedText,
+                                references: Array.isArray(payload.references) ? payload.references : [],
+                                requestId: payload.requestId ?? headerRequestId,
+                            };
+                        } else if (event.type === 'error') {
+                            const rawErr = event.error;
+                            const errObj =
+                                rawErr && typeof rawErr === 'object'
+                                    ? (rawErr as { code?: string; message?: string; retryable?: boolean; requestId?: string })
+                                    : undefined;
+                            const code = normalizeErrorCode(typeof errObj?.code === 'string' ? errObj.code : undefined, 500);
+                            const msg =
+                                (typeof errObj?.message === 'string' ? errObj.message : undefined) ||
+                                (typeof event.message === 'string' ? event.message : 'Betty stream returned an error.');
+                            terminalError = new BettyApiError(code, msg, {
+                                retryable: typeof errObj?.retryable === 'boolean' ? errObj.retryable : false,
+                                requestId: (typeof errObj?.requestId === 'string' ? errObj.requestId : undefined) ?? headerRequestId,
+                            });
+                        }
+                    },
+                    { signal: lifecycle.signal },
+                );
+            } catch (err) {
+                throw this.mapAbortOrNetworkError(err, lifecycle, timeoutMs);
             }
-            return finalResult;
-        }
-        if (streamedText.trim()) {
-            return {
-                response: streamedText,
-                references: [],
+
+            if (terminalError) {
+                throw terminalError;
+            }
+            if (completed) {
+                const finalResult = completed as BettyChatResponse;
+                if (!finalResult.response.trim()) {
+                    throw new BettyApiError('agent_failed', 'Betty stream completed with no answer text.', {
+                        requestId: finalResult.requestId,
+                    });
+                }
+                return finalResult;
+            }
+            if (streamedText.trim()) {
+                return {
+                    response: streamedText,
+                    references: [],
+                    requestId: headerRequestId,
+                };
+            }
+            throw new BettyApiError('agent_failed', 'Betty SSE stream ended without a terminal complete or error event.', {
                 requestId: headerRequestId,
-            };
+            });
+        } finally {
+            lifecycle.cleanup();
         }
-        throw new BettyApiError('agent_failed', 'Betty SSE stream ended without a terminal complete or error event.', {
-            requestId: headerRequestId,
-        });
     }
 
     private async sendLegacyMessage(message: string, options: BettySendMessageOptions): Promise<BettyChatResponse> {
@@ -408,12 +423,15 @@ export class BettyClient {
         return token;
     }
 
-    private async fetchWithTimeout(
-        url: string,
-        init: RequestInit,
+    private createRequestLifecycle(
         timeoutMs: number,
         externalSignal?: AbortSignal,
-    ): Promise<Response> {
+    ): {
+        signal: AbortSignal;
+        isTimedOut: () => boolean;
+        isExternalAbort: () => boolean;
+        cleanup: () => void;
+    } {
         if (externalSignal?.aborted) {
             throw new BettyApiError('cancelled', 'Betty request was cancelled.', { retryable: false });
         }
@@ -428,26 +446,65 @@ export class BettyClient {
         const onExternalAbort = () => controller.abort();
         externalSignal?.addEventListener('abort', onExternalAbort, { once: true });
 
-        try {
-            return await this.fetchImpl(url, { ...init, signal: controller.signal });
-        } catch (err) {
-            if (externalSignal?.aborted) {
-                throw new BettyApiError('cancelled', 'Betty request was cancelled.', { retryable: false, cause: err });
-            }
-            if (timedOut) {
-                throw new BettyApiError('upstream_timeout', `Betty request timed out after ${timeoutMs}ms.`, {
-                    retryable: true,
-                    cause: err,
-                });
-            }
-            const detail = err instanceof Error ? err.message : String(err);
-            throw new BettyApiError('network_error', `Could not reach Betty: ${detail}`, {
+        return {
+            signal: controller.signal,
+            isTimedOut: () => timedOut,
+            isExternalAbort: () => Boolean(externalSignal?.aborted),
+            cleanup: () => {
+                clearTimeout(timer);
+                externalSignal?.removeEventListener('abort', onExternalAbort);
+            },
+        };
+    }
+
+    private mapAbortOrNetworkError(
+        err: unknown,
+        lifecycle: { isTimedOut: () => boolean; isExternalAbort: () => boolean },
+        timeoutMs: number,
+    ): BettyApiError {
+        if (err instanceof BettyApiError) {
+            return err;
+        }
+        if (lifecycle.isExternalAbort()) {
+            return new BettyApiError('cancelled', 'Betty request was cancelled.', { retryable: false, cause: err });
+        }
+        if (lifecycle.isTimedOut()) {
+            return new BettyApiError('upstream_timeout', `Betty request timed out after ${timeoutMs}ms.`, {
                 retryable: true,
                 cause: err,
             });
+        }
+        const detail = err instanceof Error ? err.message : String(err);
+        return new BettyApiError('network_error', `Could not reach Betty: ${detail}`, {
+            retryable: true,
+            cause: err,
+        });
+    }
+
+    private async performFetch(
+        url: string,
+        init: RequestInit,
+        lifecycle: { signal: AbortSignal; isTimedOut: () => boolean; isExternalAbort: () => boolean },
+        timeoutMs: number,
+    ): Promise<Response> {
+        try {
+            return await this.fetchImpl(url, { ...init, signal: lifecycle.signal });
+        } catch (err) {
+            throw this.mapAbortOrNetworkError(err, lifecycle, timeoutMs);
+        }
+    }
+
+    private async fetchWithTimeout(
+        url: string,
+        init: RequestInit,
+        timeoutMs: number,
+        externalSignal?: AbortSignal,
+    ): Promise<Response> {
+        const lifecycle = this.createRequestLifecycle(timeoutMs, externalSignal);
+        try {
+            return await this.performFetch(url, init, lifecycle, timeoutMs);
         } finally {
-            clearTimeout(timer);
-            externalSignal?.removeEventListener('abort', onExternalAbort);
+            lifecycle.cleanup();
         }
     }
 

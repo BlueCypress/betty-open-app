@@ -59,18 +59,26 @@ EXEC sp_addextendedproperty
 
 CREATE TABLE [${flyway:defaultSchema}].[ConversationThread] (
     [ID] UNIQUEIDENTIFIER NOT NULL DEFAULT NEWSEQUENTIALID(),
+    [UserID] UNIQUEIDENTIFIER NOT NULL,
     [MJConversationID] UNIQUEIDENTIFIER NOT NULL,
     [BranchKey] NVARCHAR(128) COLLATE SQL_Latin1_General_CP1_CI_AS NOT NULL,
     [BettyConversationID] NVARCHAR(128) COLLATE SQL_Latin1_General_CP1_CI_AS NOT NULL,
     CONSTRAINT [PK_betty_client_ConversationThread] PRIMARY KEY CLUSTERED ([ID]),
-    CONSTRAINT [UQ_betty_client_ConversationThread_Branch] UNIQUE ([MJConversationID], [BranchKey])
+    CONSTRAINT [UQ_betty_client_ConversationThread_Branch] UNIQUE ([UserID], [MJConversationID], [BranchKey])
 );
 
 EXEC sp_addextendedproperty
     @name = N'MS_Description',
-    @value = N'Maps a local MJ conversation and active message branch to its corresponding remote Betty Cloud conversation ID so regenerations and edits never desync remote history.',
+    @value = N'Maps a user-scoped local MJ conversation and active message branch to its corresponding remote Betty Cloud conversation ID so regenerations and edits never desync remote history.',
     @level0type = N'SCHEMA', @level0name = N'${flyway:defaultSchema}',
     @level1type = N'TABLE',  @level1name = N'ConversationThread';
+
+EXEC sp_addextendedproperty
+    @name = N'MS_Description',
+    @value = N'Owner MJ: Users ID for this conversation thread mapping; enforces strict per-user isolation.',
+    @level0type = N'SCHEMA', @level0name = N'${flyway:defaultSchema}',
+    @level1type = N'TABLE',  @level1name = N'ConversationThread',
+    @level2type = N'COLUMN', @level2name = N'UserID';
 
 EXEC sp_addextendedproperty
     @name = N'MS_Description',
@@ -301,14 +309,7 @@ INSERT INTO [${mjSchema}].[EntityPermission]
       );
 
 
-/* SQL generated to add new permission for entity Betty Client: Conversation Threads for role UI */
-INSERT INTO [${mjSchema}].[EntityPermission]
-                ([EntityID], [RoleID], [Type], [CanRead], [CanCreate], [CanUpdate], [CanDelete], [__mj_CreatedAt], [__mj_UpdatedAt])
-              SELECT CAST('44f5d40a-3a35-4cfc-8cc1-697122641878' AS uniqueidentifier), CAST('E0AFCCEC-6A37-EF11-86D4-000D3A4E707E' AS uniqueidentifier), 'Allow', 1, 0, 0, 0, GETUTCDATE(), GETUTCDATE()
-              WHERE NOT EXISTS (
-                SELECT 1 FROM [${mjSchema}].[EntityPermission]
-                WHERE [EntityID] = CAST('44f5d40a-3a35-4cfc-8cc1-697122641878' AS uniqueidentifier) AND [RoleID] = CAST('E0AFCCEC-6A37-EF11-86D4-000D3A4E707E' AS uniqueidentifier) AND [Type] = 'Allow'
-              );
+/* ConversationThread intentionally grants NO UI-role permission so standard users cannot read other users' remote Betty thread IDs via GraphQL; BettyAskAction enforces ownership via MJ: Conversations and persists user-scoped rows server-side. */
 
 /* SQL generated to add new permission for entity Betty Client: Conversation Threads for role Developer */
 INSERT INTO [${mjSchema}].[EntityPermission]
@@ -452,6 +453,69 @@ GO
             0,
             1,
             1,
+            'Search',
+            GETUTCDATE(),
+            GETUTCDATE()
+         )
+      END;
+
+      IF NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityField] WHERE ID = 'D2ABB625-971A-4976-9AEA-511BA197B10F' OR (EntityID = '44F5D40A-3A35-4CFC-8CC1-697122641878' AND Name = 'UserID')) BEGIN
+         INSERT INTO [${mjSchema}].[EntityField]
+         (
+            [ID],
+            [EntityID],
+            [Sequence],
+            [Name],
+            [DisplayName],
+            [Description],
+            [Type],
+            [Length],
+            [Precision],
+            [Scale],
+            [AllowsNull],
+            [DefaultValue],
+            [AutoIncrement],
+            [AllowUpdateAPI],
+            [IsVirtual],
+            [IsComputed],
+            [RelatedEntityID],
+            [RelatedEntityFieldName],
+            [IsNameField],
+            [IncludeInUserSearchAPI],
+            [IncludeRelatedEntityNameFieldInBaseView],
+            [DefaultInView],
+            [IsPrimaryKey],
+            [IsUnique],
+            [RelatedEntityDisplayType],
+            [__mj_CreatedAt],
+            [__mj_UpdatedAt]
+         )
+         VALUES
+         (
+            'D2ABB625-971A-4976-9AEA-511BA197B10F',
+            '44F5D40A-3A35-4CFC-8CC1-697122641878', -- Entity: Betty Client: Conversation Threads
+            (SELECT COALESCE(MAX([Sequence]), 0) + 1 FROM [${mjSchema}].[EntityField] WHERE [EntityID] = '44F5D40A-3A35-4CFC-8CC1-697122641878'),
+            'UserID',
+            'User ID',
+            'Owner MJ: Users ID for this conversation thread mapping; enforces strict per-user isolation.',
+            'uniqueidentifier',
+            16,
+            0,
+            0,
+            0,
+            NULL,
+            0,
+            1,
+            0,
+            0,
+            NULL,
+            NULL,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
             'Search',
             GETUTCDATE(),
             GETUTCDATE()
@@ -1154,13 +1218,14 @@ GO
 
 /* SQL text to sync betty_client entity unique keys and indexes */
 
-INSERT INTO [${mjSchema}].[EntityUniqueKey] ([ID], [EntityID], [Name], [FieldNames], [FilterDefinition]) VALUES ('1468b95b-e3ef-4bbd-a0e3-429ecd2810c5', '44F5D40A-3A35-4CFC-8CC1-697122641878', 'UQ_betty_client_ConversationThread_Branch', 'MJConversationID,BranchKey', NULL);
+INSERT INTO [${mjSchema}].[EntityUniqueKey] ([ID], [EntityID], [Name], [FieldNames], [FilterDefinition]) VALUES ('1468b95b-e3ef-4bbd-a0e3-429ecd2810c5', '44F5D40A-3A35-4CFC-8CC1-697122641878', 'UQ_betty_client_ConversationThread_Branch', 'UserID,MJConversationID,BranchKey', NULL);
 INSERT INTO [${mjSchema}].[EntityUniqueKey] ([ID], [EntityID], [Name], [FieldNames], [FilterDefinition]) VALUES ('0f4b52f5-3460-42eb-b13a-fcbc382204b8', 'EDFFD26B-677C-4CA3-BDFD-CABF874F6CDC', 'UQ_betty_client_Setting_Key', 'Key', NULL);
 INSERT INTO [${mjSchema}].[EntityIndex] ([ID], [EntityID], [Name], [IndexType], [NativeType], [IsUnique], [IsPrimaryKey], [IsClustered], [FilterDefinition], [HasExpressions], [Source], [Status], [Description]) SELECT 'd905b7e5-1bac-4348-ad6d-4cb1e8618c96', '44F5D40A-3A35-4CFC-8CC1-697122641878', 'PK_betty_client_ConversationThread', 'BTree', 'CLUSTERED', 1, 1, 1, NULL, 0, 'Database', 'Active', NULL WHERE NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityIndex] existing WHERE existing.[EntityID] = '44F5D40A-3A35-4CFC-8CC1-697122641878' AND existing.[Name] = 'PK_betty_client_ConversationThread');
 INSERT INTO [${mjSchema}].[EntityIndexField] ([ID], [EntityIndexID], [EntityFieldID], [Expression], [Sequence], [Role], [SortDirection]) SELECT 'd8f35d86-a673-4b74-b61c-d6d8f30884c8', ei.[ID], '09E42FFB-CDF8-4A21-99E2-B3AEA11F68F2', NULL, 1, 'Key', 'ASC' FROM [${mjSchema}].[EntityIndex] ei WHERE ei.[EntityID] = '44F5D40A-3A35-4CFC-8CC1-697122641878' AND ei.[Name] = 'PK_betty_client_ConversationThread' AND ei.[Status] = 'Active' AND NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityIndexField] existingField WHERE existingField.[EntityIndexID] = ei.[ID] AND existingField.[Sequence] = 1);
 INSERT INTO [${mjSchema}].[EntityIndex] ([ID], [EntityID], [Name], [IndexType], [NativeType], [IsUnique], [IsPrimaryKey], [IsClustered], [FilterDefinition], [HasExpressions], [Source], [Status], [Description]) SELECT '4ef7c28e-91ea-4ae6-8194-9153babc0138', '44F5D40A-3A35-4CFC-8CC1-697122641878', 'UQ_betty_client_ConversationThread_Branch', 'BTree', 'NONCLUSTERED', 1, 0, 0, NULL, 0, 'Database', 'Active', NULL WHERE NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityIndex] existing WHERE existing.[EntityID] = '44F5D40A-3A35-4CFC-8CC1-697122641878' AND existing.[Name] = 'UQ_betty_client_ConversationThread_Branch');
-INSERT INTO [${mjSchema}].[EntityIndexField] ([ID], [EntityIndexID], [EntityFieldID], [Expression], [Sequence], [Role], [SortDirection]) SELECT 'd751c2c9-77e2-4cfb-86ea-9a4ffddd2b5c', ei.[ID], '74B212A2-466D-4BE7-88E8-373DE5569EFE', NULL, 1, 'Key', 'ASC' FROM [${mjSchema}].[EntityIndex] ei WHERE ei.[EntityID] = '44F5D40A-3A35-4CFC-8CC1-697122641878' AND ei.[Name] = 'UQ_betty_client_ConversationThread_Branch' AND ei.[Status] = 'Active' AND NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityIndexField] existingField WHERE existingField.[EntityIndexID] = ei.[ID] AND existingField.[Sequence] = 1);
-INSERT INTO [${mjSchema}].[EntityIndexField] ([ID], [EntityIndexID], [EntityFieldID], [Expression], [Sequence], [Role], [SortDirection]) SELECT '56302c87-ad92-48c6-b955-9938f8fd0a2c', ei.[ID], '4A26459B-BB6D-41CD-A521-FF9D1C51973F', NULL, 2, 'Key', 'ASC' FROM [${mjSchema}].[EntityIndex] ei WHERE ei.[EntityID] = '44F5D40A-3A35-4CFC-8CC1-697122641878' AND ei.[Name] = 'UQ_betty_client_ConversationThread_Branch' AND ei.[Status] = 'Active' AND NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityIndexField] existingField WHERE existingField.[EntityIndexID] = ei.[ID] AND existingField.[Sequence] = 2);
+INSERT INTO [${mjSchema}].[EntityIndexField] ([ID], [EntityIndexID], [EntityFieldID], [Expression], [Sequence], [Role], [SortDirection]) SELECT '8312D35A-BE04-46F0-83B5-29E73D5E802E', ei.[ID], 'D2ABB625-971A-4976-9AEA-511BA197B10F', NULL, 1, 'Key', 'ASC' FROM [${mjSchema}].[EntityIndex] ei WHERE ei.[EntityID] = '44F5D40A-3A35-4CFC-8CC1-697122641878' AND ei.[Name] = 'UQ_betty_client_ConversationThread_Branch' AND ei.[Status] = 'Active' AND NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityIndexField] existingField WHERE existingField.[EntityIndexID] = ei.[ID] AND existingField.[Sequence] = 1);
+INSERT INTO [${mjSchema}].[EntityIndexField] ([ID], [EntityIndexID], [EntityFieldID], [Expression], [Sequence], [Role], [SortDirection]) SELECT 'd751c2c9-77e2-4cfb-86ea-9a4ffddd2b5c', ei.[ID], '74B212A2-466D-4BE7-88E8-373DE5569EFE', NULL, 2, 'Key', 'ASC' FROM [${mjSchema}].[EntityIndex] ei WHERE ei.[EntityID] = '44F5D40A-3A35-4CFC-8CC1-697122641878' AND ei.[Name] = 'UQ_betty_client_ConversationThread_Branch' AND ei.[Status] = 'Active' AND NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityIndexField] existingField WHERE existingField.[EntityIndexID] = ei.[ID] AND existingField.[Sequence] = 2);
+INSERT INTO [${mjSchema}].[EntityIndexField] ([ID], [EntityIndexID], [EntityFieldID], [Expression], [Sequence], [Role], [SortDirection]) SELECT '56302c87-ad92-48c6-b955-9938f8fd0a2c', ei.[ID], '4A26459B-BB6D-41CD-A521-FF9D1C51973F', NULL, 3, 'Key', 'ASC' FROM [${mjSchema}].[EntityIndex] ei WHERE ei.[EntityID] = '44F5D40A-3A35-4CFC-8CC1-697122641878' AND ei.[Name] = 'UQ_betty_client_ConversationThread_Branch' AND ei.[Status] = 'Active' AND NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityIndexField] existingField WHERE existingField.[EntityIndexID] = ei.[ID] AND existingField.[Sequence] = 3);
 INSERT INTO [${mjSchema}].[EntityIndex] ([ID], [EntityID], [Name], [IndexType], [NativeType], [IsUnique], [IsPrimaryKey], [IsClustered], [FilterDefinition], [HasExpressions], [Source], [Status], [Description]) SELECT '5088e0a6-110c-4d8a-9170-d9cf7b62cfa6', 'EDFFD26B-677C-4CA3-BDFD-CABF874F6CDC', 'PK_betty_client_Setting', 'BTree', 'CLUSTERED', 1, 1, 1, NULL, 0, 'Database', 'Active', NULL WHERE NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityIndex] existing WHERE existing.[EntityID] = 'EDFFD26B-677C-4CA3-BDFD-CABF874F6CDC' AND existing.[Name] = 'PK_betty_client_Setting');
 INSERT INTO [${mjSchema}].[EntityIndexField] ([ID], [EntityIndexID], [EntityFieldID], [Expression], [Sequence], [Role], [SortDirection]) SELECT '0ebdaa0e-8825-44d2-9d6b-b3315f6d7629', ei.[ID], 'B34B7296-B07D-48DA-AAD6-6D534E23DA11', NULL, 1, 'Key', 'ASC' FROM [${mjSchema}].[EntityIndex] ei WHERE ei.[EntityID] = 'EDFFD26B-677C-4CA3-BDFD-CABF874F6CDC' AND ei.[Name] = 'PK_betty_client_Setting' AND ei.[Status] = 'Active' AND NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityIndexField] existingField WHERE existingField.[EntityIndexID] = ei.[ID] AND existingField.[Sequence] = 1);
 INSERT INTO [${mjSchema}].[EntityIndex] ([ID], [EntityID], [Name], [IndexType], [NativeType], [IsUnique], [IsPrimaryKey], [IsClustered], [FilterDefinition], [HasExpressions], [Source], [Status], [Description]) SELECT '41b7b52e-5aaf-4366-8b17-f92c2c94f4aa', 'EDFFD26B-677C-4CA3-BDFD-CABF874F6CDC', 'UQ_betty_client_Setting_Key', 'BTree', 'NONCLUSTERED', 1, 0, 0, NULL, 0, 'Database', 'Active', NULL WHERE NOT EXISTS (SELECT 1 FROM [${mjSchema}].[EntityIndex] existing WHERE existing.[EntityID] = 'EDFFD26B-677C-4CA3-BDFD-CABF874F6CDC' AND existing.[Name] = 'UQ_betty_client_Setting_Key');
@@ -1193,7 +1258,7 @@ SELECT
 FROM
     [${flyway:defaultSchema}].[ConversationThread] AS c
 GO
-GRANT SELECT ON [${flyway:defaultSchema}].[vwConversationThreads] TO [cdp_UI], [cdp_Developer], [cdp_Integration];
+GRANT SELECT ON [${flyway:defaultSchema}].[vwConversationThreads] TO [cdp_Developer], [cdp_Integration];
 
 /* Base View Permissions SQL for Betty Client: Conversation Threads */
 -----------------------------------------------------------------
@@ -1205,7 +1270,7 @@ GRANT SELECT ON [${flyway:defaultSchema}].[vwConversationThreads] TO [cdp_UI], [
 -- This file should NOT be edited by hand.
 -----------------------------------------------------------------
 
-GRANT SELECT ON [${flyway:defaultSchema}].[vwConversationThreads] TO [cdp_UI], [cdp_Developer], [cdp_Integration];
+GRANT SELECT ON [${flyway:defaultSchema}].[vwConversationThreads] TO [cdp_Developer], [cdp_Integration];
 
 /* spCreate SQL for Betty Client: Conversation Threads */
 -----------------------------------------------------------------
@@ -1226,6 +1291,7 @@ GO
 
 CREATE PROCEDURE [${flyway:defaultSchema}].[spCreateConversationThread]
     @ID uniqueidentifier = NULL,
+    @UserID uniqueidentifier,
     @MJConversationID uniqueidentifier,
     @BranchKey nvarchar(128),
     @BettyConversationID nvarchar(128)
@@ -1240,6 +1306,7 @@ BEGIN
         INSERT INTO [${flyway:defaultSchema}].[ConversationThread]
             (
                 [ID],
+                [UserID],
                 [MJConversationID],
                 [BranchKey],
                 [BettyConversationID]
@@ -1248,6 +1315,7 @@ BEGIN
         VALUES
             (
                 @ID,
+                @UserID,
                 @MJConversationID,
                 @BranchKey,
                 @BettyConversationID
@@ -1258,6 +1326,7 @@ BEGIN
         -- No value provided, let database use its default (e.g., NEWSEQUENTIALID())
         INSERT INTO [${flyway:defaultSchema}].[ConversationThread]
             (
+                [UserID],
                 [MJConversationID],
                 [BranchKey],
                 [BettyConversationID]
@@ -1265,6 +1334,7 @@ BEGIN
         OUTPUT INSERTED.[ID] INTO @InsertedRow
         VALUES
             (
+                @UserID,
                 @MJConversationID,
                 @BranchKey,
                 @BettyConversationID
@@ -1300,6 +1370,7 @@ GO
 
 CREATE PROCEDURE [${flyway:defaultSchema}].[spUpdateConversationThread]
     @ID uniqueidentifier,
+    @UserID uniqueidentifier = NULL,
     @MJConversationID uniqueidentifier = NULL,
     @BranchKey nvarchar(128) = NULL,
     @BettyConversationID nvarchar(128) = NULL
@@ -1309,6 +1380,7 @@ BEGIN
     UPDATE
         [${flyway:defaultSchema}].[ConversationThread]
     SET
+        [UserID] = ISNULL(@UserID, [UserID]),
         [MJConversationID] = ISNULL(@MJConversationID, [MJConversationID]),
         [BranchKey] = ISNULL(@BranchKey, [BranchKey]),
         [BettyConversationID] = ISNULL(@BettyConversationID, [BettyConversationID]),

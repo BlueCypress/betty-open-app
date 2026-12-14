@@ -57,8 +57,19 @@ describe('betty-settings (fail-closed policy)', () => {
         expect(canDelegateToAgent('Query Builder', settings)).toBe(false);
 
         expect(isLocalDataReadAction('Scoped Search')).toBe(true);
+        expect(isLocalDataReadAction('scoped_search')).toBe(true);
         expect(isLocalDataReadAction('Get Record')).toBe(true);
+        expect(isLocalDataReadAction('get_record')).toBe(true);
         expect(isLocalDataReadAction('Run Ad-hoc Query')).toBe(true);
+        // Fail-closed: any unknown or custom local host action requires AllowLocalDataReads
+        expect(isLocalDataReadAction('Custom Export Contacts')).toBe(true);
+        // Explicitly allowlisted Betty Cloud + artifact tools
         expect(isLocalDataReadAction('Betty - Ask')).toBe(false);
+        expect(isLocalDataReadAction('betty_-_ask')).toBe(false);
+        expect(isLocalDataReadAction('Create Governed Artifact')).toBe(false);
+        expect(isLocalDataReadAction('create_governed_artifact')).toBe(false);
+        // Execute Agent is gated separately by allowedDelegatedAgents
+        expect(isLocalDataReadAction('Execute Agent')).toBe(false);
+        expect(isLocalDataReadAction('execute_agent')).toBe(false);
     });
 });

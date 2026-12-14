@@ -235,4 +235,73 @@ describe('BettyClient', () => {
         ).rejects.toMatchObject({ code: 'cancelled', retryable: false });
         expect(fetchMock).not.toHaveBeenCalled();
     });
+
+    it('cancels an active SSE stream after headers arrive when AbortSignal aborts', async () => {
+        const encoder = new TextEncoder();
+        let streamCancelled = false;
+        const stalledBody = new ReadableStream<Uint8Array>({
+            start(controller) {
+                controller.enqueue(encoder.encode('data: {"type":"progress","message":"Searching..."}\n\n'));
+            },
+            cancel() {
+                streamCancelled = true;
+            },
+        });
+        const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+            new Response(stalledBody, {
+                status: 200,
+                headers: { 'content-type': 'text/event-stream' },
+            }),
+        );
+
+        const client = new BettyClient({
+            baseUrl: 'https://acme.betty.app/betty/v1',
+            apiKey: 'betty-secret',
+            fetchImpl: fetchMock,
+        });
+
+        const ac = new AbortController();
+        const promise = client.sendMessage({
+            message: 'Stalled stream',
+            stream: true,
+            signal: ac.signal,
+            onProgress: () => ac.abort(),
+        });
+
+        await expect(promise).rejects.toMatchObject({ code: 'cancelled', retryable: false });
+        expect(streamCancelled).toBe(true);
+    });
+
+    it('times out and cancels a stalled SSE stream after HTTP 200 headers arrive', async () => {
+        let streamCancelled = false;
+        const stalledBody = new ReadableStream<Uint8Array>({
+            start() {
+                // Never enqueues complete event
+            },
+            cancel() {
+                streamCancelled = true;
+            },
+        });
+        const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+            new Response(stalledBody, {
+                status: 200,
+                headers: { 'content-type': 'text/event-stream' },
+            }),
+        );
+
+        const client = new BettyClient({
+            baseUrl: 'https://acme.betty.app/betty/v1',
+            apiKey: 'betty-secret',
+            fetchImpl: fetchMock,
+        });
+
+        await expect(
+            client.sendMessage({
+                message: 'Stalled stream',
+                stream: true,
+                timeoutMs: 40,
+            }),
+        ).rejects.toMatchObject({ code: 'upstream_timeout', retryable: true });
+        expect(streamCancelled).toBe(true);
+    });
 });

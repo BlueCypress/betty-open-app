@@ -56,7 +56,21 @@ for (const file of sqlFiles) {
         if (!pgText.includes('${flyway:defaultSchema}') && !pgText.includes('${mjSchema}')) {
             errors.push(`migrations-pg/${expectedPg} does not reference \${flyway:defaultSchema} or \${mjSchema}`);
         }
+        if (/CREATE\s+EXTENSION\b.*pgcrypto/i.test(pgText)) {
+            errors.push(`migrations-pg/${expectedPg} must not run CREATE EXTENSION pgcrypto (PG 13+ provides built-in gen_random_uuid()).`);
+        }
+        if (/NOW\(\)\s+AT\s+TIME\s+ZONE\s+'UTC'/i.test(pgText)) {
+            errors.push(`migrations-pg/${expectedPg} must use NOW() (not NOW() AT TIME ZONE 'UTC') for TIMESTAMPTZ values.`);
+        }
+        if (/CREATE\s+OR\s+REPLACE\s+FUNCTION/i.test(pgText) && !/GRANT\s+EXECUTE\s+ON\s+FUNCTION/i.test(pgText)) {
+            errors.push(`migrations-pg/${expectedPg} defines CRUD functions without PostgreSQL role GRANT EXECUTE statements.`);
+        }
     }
+}
+
+const serverIndexText = readFileSync(join(root, 'packages/server/src/index.ts'), 'utf8');
+if (!/export\s+const\s+RESOLVER_PATHS\b/.test(serverIndexText)) {
+    errors.push('packages/server/src/index.ts must export RESOLVER_PATHS so MJAPI ServerBootstrap mounts betty_client GraphQL CRUD mutations.');
 }
 
 if (!existsSync(join(root, '.github/workflows/publish.yml'))) {

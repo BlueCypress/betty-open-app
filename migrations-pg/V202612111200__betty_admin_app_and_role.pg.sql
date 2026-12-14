@@ -101,8 +101,8 @@ BEGIN
             '1CDEB91B-407E-4F10-9A5E-3D62C0764865',
             'EDFFD26B-677C-4CA3-BDFD-CABF874F6CDC',
             (SELECT COALESCE(MAX("Sequence"), 0) + 1 FROM "${mjSchema}"."ApplicationEntity" WHERE "ApplicationID" = '1CDEB91B-407E-4F10-9A5E-3D62C0764865'),
-            NOW() AT TIME ZONE 'UTC',
-            NOW() AT TIME ZONE 'UTC'
+            NOW(),
+            NOW()
         );
     END IF;
 END $$;
@@ -119,19 +119,18 @@ BEGIN
             '1CDEB91B-407E-4F10-9A5E-3D62C0764865',
             '44F5D40A-3A35-4CFC-8CC1-697122641878',
             (SELECT COALESCE(MAX("Sequence"), 0) + 1 FROM "${mjSchema}"."ApplicationEntity" WHERE "ApplicationID" = '1CDEB91B-407E-4F10-9A5E-3D62C0764865'),
-            NOW() AT TIME ZONE 'UTC',
-            NOW() AT TIME ZONE 'UTC'
+            NOW(),
+            NOW()
         );
     END IF;
 END $$;
 
--- 5. EntityPermission grants for Betty Administrator
+-- 5. EntityPermission grants for Betty Administrator (CRUD on Setting only; ConversationThread is user-scoped server-side)
 INSERT INTO "${mjSchema}"."EntityPermission"
     ("EntityID", "RoleID", "Type", "CanRead", "CanCreate", "CanUpdate", "CanDelete", "__mj_CreatedAt", "__mj_UpdatedAt")
-SELECT v.entity_id::uuid, v.role_id::uuid, 'Allow', v.can_read, v.can_create, v.can_update, v.can_delete, NOW() AT TIME ZONE 'UTC', NOW() AT TIME ZONE 'UTC'
+SELECT v.entity_id::uuid, v.role_id::uuid, 'Allow', v.can_read, v.can_create, v.can_update, v.can_delete, NOW(), NOW()
 FROM (VALUES
-    ('EDFFD26B-677C-4CA3-BDFD-CABF874F6CDC', 'D389CAEC-B317-4D81-9CA4-C0050EF70BE5', TRUE, TRUE, TRUE, TRUE),
-    ('44F5D40A-3A35-4CFC-8CC1-697122641878', 'D389CAEC-B317-4D81-9CA4-C0050EF70BE5', TRUE, FALSE, FALSE, FALSE)
+    ('EDFFD26B-677C-4CA3-BDFD-CABF874F6CDC', 'D389CAEC-B317-4D81-9CA4-C0050EF70BE5', TRUE, TRUE, TRUE, TRUE)
 ) AS v(entity_id, role_id, can_read, can_create, can_update, can_delete)
 WHERE NOT EXISTS (
     SELECT 1 FROM "${mjSchema}"."EntityPermission" ep

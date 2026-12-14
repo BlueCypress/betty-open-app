@@ -43,6 +43,9 @@ jobs:
         run: |
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git config --global user.name "GitHub Actions"
+          if [ -z "${REPO_PAT:-}" ]; then
+            echo "::warning::BETTY_OPEN_APP_GH_BOT_TOKEN is not set; falling back to GITHUB_TOKEN (will fail if main/next have branch protection)."
+          fi
           TOKEN="${REPO_PAT:-$GITHUB_TOKEN}"
           git remote set-url origin "https://x-access-token:${TOKEN}@github.com/BlueCypress/betty-open-app.git"
         env:
@@ -69,14 +72,19 @@ jobs:
               return m[0];
             });
             const nums = v => v.split("-")[0].split(".").map(Number);
-            const byAsc = (a, b) => { const [x, y] = [nums(a), nums(b)]; return x[0]-y[0] || x[1]-y[1] || x[2]-y[2]; };
+            const byAsc = (a, b) => {
+              const [x, y] = [nums(a), nums(b)];
+              const cmp = x[0]-y[0] || x[1]-y[1] || x[2]-y[2];
+              if (cmp !== 0) return cmp;
+              // Semver: prerelease (e.g. 6.3.0-edge.0) sorts lower than release (6.3.0)
+              const aPre = a.includes("-"), bPre = b.includes("-");
+              if (aPre !== bPre) return aPre ? -1 : 1;
+              return a.localeCompare(b);
+            };
             const floor = [...mins].sort(byAsc)[0];
             const cap = Math.max(...mins.map(v => nums(v)[0])) + 1;
-            const parts = [`>=${floor} <${cap}.0.0`];
-            for (let i = 0; i < alts.length; i++) {
-              if (mins[i].includes("-")) parts.push(alts[i]);
-            }
-            process.stdout.write(parts.join(" || "));
+            // Clean single semver range (never append redundant "|| ^x.y.z-tag" onto ">=x.y.z-tag <(x+1).0.0")
+            process.stdout.write(`>=${floor} <${cap}.0.0`);
           ' "$MJ_RAW")"
           jq --arg range "$MJ_RANGE" '.mjVersionRange = $range' mj-app.json > mj-app.tmp && mv mj-app.tmp mj-app.json
           echo "Updated mj-app.json mjVersionRange to $MJ_RANGE (from peer: $MJ_RAW)"
@@ -91,6 +99,7 @@ jobs:
         run: npx changeset publish
         env:
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
       - name: Get version string
         id: version

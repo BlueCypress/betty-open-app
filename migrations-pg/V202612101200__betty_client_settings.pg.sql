@@ -2,15 +2,15 @@
 -- Betty Client Open App — PostgreSQL counterpart for V202612101200__betty_client_settings.sql
 --
 -- Includes hand-written DDL + inline native PostgreSQL CodeGen metadata, views,
--- CRUD functions, and update triggers so mj app install works standalone with
--- zero deploy-time CodeGen.
+-- CRUD functions, update triggers, and role-guarded GRANTs so mj app install
+-- works standalone on PostgreSQL 13+ (non-superuser roles included) with zero
+-- deploy-time CodeGen.
 --
 -- Placeholders (substituted by the Open App migration runner):
 --   ${mjSchema}             -> MJ core schema (default '__mj')
 --   ${flyway:defaultSchema} -> this app's schema ('betty_client')
 -- ============================================================================
 
-CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 CREATE SCHEMA IF NOT EXISTS "${flyway:defaultSchema}";
 SET standard_conforming_strings = on;
 
@@ -39,15 +39,18 @@ COMMENT ON COLUMN "${flyway:defaultSchema}"."Setting"."Description" IS
 
 CREATE TABLE "${flyway:defaultSchema}"."ConversationThread" (
     "ID" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "UserID" UUID NOT NULL,
     "MJConversationID" UUID NOT NULL,
     "BranchKey" VARCHAR(128) NOT NULL,
     "BettyConversationID" VARCHAR(128) NOT NULL,
     CONSTRAINT "PK_betty_client_ConversationThread" PRIMARY KEY ("ID"),
-    CONSTRAINT "UQ_betty_client_ConversationThread_Branch" UNIQUE ("MJConversationID", "BranchKey")
+    CONSTRAINT "UQ_betty_client_ConversationThread_Branch" UNIQUE ("UserID", "MJConversationID", "BranchKey")
 );
 
 COMMENT ON TABLE "${flyway:defaultSchema}"."ConversationThread" IS
-    'Maps a local MJ conversation and active message branch to its corresponding remote Betty Cloud conversation ID so regenerations and edits never desync remote history.';
+    'Maps a user-scoped local MJ conversation and active message branch to its corresponding remote Betty Cloud conversation ID so regenerations and edits never desync remote history.';
+COMMENT ON COLUMN "${flyway:defaultSchema}"."ConversationThread"."UserID" IS
+    'Owner MJ: Users ID for this conversation thread mapping; enforces strict per-user isolation.';
 COMMENT ON COLUMN "${flyway:defaultSchema}"."ConversationThread"."MJConversationID" IS
     'Primary key of the local MJ: Conversations record.';
 COMMENT ON COLUMN "${flyway:defaultSchema}"."ConversationThread"."BranchKey" IS
@@ -104,13 +107,13 @@ VALUES
         TRUE, TRUE, FALSE,
         TRUE, FALSE, FALSE,
         FALSE, TRUE, TRUE, TRUE,
-        1000, NOW() AT TIME ZONE 'UTC', NOW() AT TIME ZONE 'UTC'
+        1000, NOW(), NOW()
     ),
     (
         '44f5d40a-3a35-4cfc-8cc1-697122641878',
         'Betty Client: Conversation Threads',
         'Conversation Threads',
-        'Maps a local MJ conversation and active message branch to its corresponding remote Betty Cloud conversation ID so regenerations and edits never desync remote history.',
+        'Maps a user-scoped local MJ conversation and active message branch to its corresponding remote Betty Cloud conversation ID so regenerations and edits never desync remote history.',
         NULL,
         'ConversationThread',
         'vwConversationThreads',
@@ -118,19 +121,19 @@ VALUES
         TRUE, TRUE, FALSE,
         TRUE, FALSE, FALSE,
         FALSE, TRUE, TRUE, TRUE,
-        1000, NOW() AT TIME ZONE 'UTC', NOW() AT TIME ZONE 'UTC'
+        1000, NOW(), NOW()
     )
 ON CONFLICT ("ID") DO NOTHING;
 
--- Entity permissions (UI read-only; Developer & Integration full CRUD)
+-- Entity permissions (Setting: UI read-only, Developer/Integration full CRUD;
+-- ConversationThread: NO UI permission so users cannot read other users' threads via GraphQL)
 INSERT INTO "${mjSchema}"."EntityPermission"
     ("EntityID", "RoleID", "Type", "CanRead", "CanCreate", "CanUpdate", "CanDelete", "__mj_CreatedAt", "__mj_UpdatedAt")
-SELECT v.entity_id::uuid, v.role_id::uuid, 'Allow', v.can_read, v.can_create, v.can_update, v.can_delete, NOW() AT TIME ZONE 'UTC', NOW() AT TIME ZONE 'UTC'
+SELECT v.entity_id::uuid, v.role_id::uuid, 'Allow', v.can_read, v.can_create, v.can_update, v.can_delete, NOW(), NOW()
 FROM (VALUES
     ('edffd26b-677c-4ca3-bdfd-cabf874f6cdc', 'E0AFCCEC-6A37-EF11-86D4-000D3A4E707E', TRUE, FALSE, FALSE, FALSE),
     ('edffd26b-677c-4ca3-bdfd-cabf874f6cdc', 'DEAFCCEC-6A37-EF11-86D4-000D3A4E707E', TRUE, TRUE, TRUE, TRUE),
     ('edffd26b-677c-4ca3-bdfd-cabf874f6cdc', 'DFAFCCEC-6A37-EF11-86D4-000D3A4E707E', TRUE, TRUE, TRUE, TRUE),
-    ('44f5d40a-3a35-4cfc-8cc1-697122641878', 'E0AFCCEC-6A37-EF11-86D4-000D3A4E707E', TRUE, FALSE, FALSE, FALSE),
     ('44f5d40a-3a35-4cfc-8cc1-697122641878', 'DEAFCCEC-6A37-EF11-86D4-000D3A4E707E', TRUE, TRUE, TRUE, TRUE),
     ('44f5d40a-3a35-4cfc-8cc1-697122641878', 'DFAFCCEC-6A37-EF11-86D4-000D3A4E707E', TRUE, TRUE, TRUE, TRUE)
 ) AS v(entity_id, role_id, can_read, can_create, can_update, can_delete)
@@ -139,16 +142,16 @@ WHERE NOT EXISTS (
     WHERE ep."EntityID" = v.entity_id::uuid AND ep."RoleID" = v.role_id::uuid AND ep."Type" = 'Allow'
 );
 
--- MJ audit timestamp columns
+-- MJ audit timestamp columns (TIMESTAMPTZ defaults strictly use NOW())
 ALTER TABLE "${flyway:defaultSchema}"."Setting"
-    ADD COLUMN "__mj_CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT (NOW() AT TIME ZONE 'UTC'),
-    ADD COLUMN "__mj_UpdatedAt" TIMESTAMPTZ NOT NULL DEFAULT (NOW() AT TIME ZONE 'UTC');
+    ADD COLUMN "__mj_CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    ADD COLUMN "__mj_UpdatedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW();
 
 ALTER TABLE "${flyway:defaultSchema}"."ConversationThread"
-    ADD COLUMN "__mj_CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT (NOW() AT TIME ZONE 'UTC'),
-    ADD COLUMN "__mj_UpdatedAt" TIMESTAMPTZ NOT NULL DEFAULT (NOW() AT TIME ZONE 'UTC');
+    ADD COLUMN "__mj_CreatedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    ADD COLUMN "__mj_UpdatedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW();
 
--- EntityField metadata (12 fields across both entities)
+-- EntityField metadata (13 fields across both entities; string columns use MJ canonical 'nvarchar' so SQLMaxLength divides byte-length by 2)
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM "${mjSchema}"."EntityField" WHERE "ID" = '09e42ffb-cdf8-4a21-99e2-b3aea11f68f2' OR ("EntityID" = '44F5D40A-3A35-4CFC-8CC1-697122641878' AND "Name" = 'ID')) THEN
@@ -164,30 +167,39 @@ BEGIN
       '09e42ffb-cdf8-4a21-99e2-b3aea11f68f2',
       '44F5D40A-3A35-4CFC-8CC1-697122641878',
       (SELECT COALESCE(MAX("Sequence"), 0) + 1 FROM "${mjSchema}"."EntityField" WHERE "EntityID" = '44F5D40A-3A35-4CFC-8CC1-697122641878'),
-      'ID',
-      'ID',
-      NULL,
-      'uuid',
-      16,
-      0,
-      0,
-      FALSE,
-      'gen_random_uuid()',
-      FALSE,
-      FALSE,
-      FALSE,
-      FALSE,
-      NULL,
-      NULL,
-      FALSE,
-      FALSE,
-      FALSE,
-      FALSE,
-      TRUE,
-      TRUE,
-      'Search',
-      NOW() AT TIME ZONE 'UTC',
-      NOW() AT TIME ZONE 'UTC'
+      'ID', 'ID', NULL,
+      'uniqueidentifier', 16, 0, 0, FALSE, 'gen_random_uuid()',
+      FALSE, FALSE, FALSE, FALSE,
+      NULL, NULL, FALSE,
+      FALSE, FALSE,
+      FALSE, TRUE, TRUE, 'Search',
+      NOW(), NOW()
+    );
+  END IF;
+END $$;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM "${mjSchema}"."EntityField" WHERE "ID" = 'd2abb625-971a-4976-9aea-511ba197b10f' OR ("EntityID" = '44F5D40A-3A35-4CFC-8CC1-697122641878' AND "Name" = 'UserID')) THEN
+    INSERT INTO "${mjSchema}"."EntityField" (
+      "ID", "EntityID", "Sequence", "Name", "DisplayName", "Description",
+      "Type", "Length", "Precision", "Scale", "AllowsNull", "DefaultValue",
+      "AutoIncrement", "AllowUpdateAPI", "IsVirtual", "IsComputed",
+      "RelatedEntityID", "RelatedEntityFieldName", "IsNameField",
+      "IncludeInUserSearchAPI", "IncludeRelatedEntityNameFieldInBaseView",
+      "DefaultInView", "IsPrimaryKey", "IsUnique", "RelatedEntityDisplayType",
+      "__mj_CreatedAt", "__mj_UpdatedAt"
+    ) VALUES (
+      'd2abb625-971a-4976-9aea-511ba197b10f',
+      '44F5D40A-3A35-4CFC-8CC1-697122641878',
+      (SELECT COALESCE(MAX("Sequence"), 0) + 1 FROM "${mjSchema}"."EntityField" WHERE "EntityID" = '44F5D40A-3A35-4CFC-8CC1-697122641878'),
+      'UserID', 'User ID', 'Owner MJ: Users ID for this conversation thread mapping; enforces strict per-user isolation.',
+      'uniqueidentifier', 16, 0, 0, FALSE, NULL,
+      FALSE, TRUE, FALSE, FALSE,
+      NULL, NULL, FALSE,
+      FALSE, FALSE,
+      TRUE, FALSE, FALSE, 'Search',
+      NOW(), NOW()
     );
   END IF;
 END $$;
@@ -207,30 +219,13 @@ BEGIN
       '74b212a2-466d-4be7-88e8-373de5569efe',
       '44F5D40A-3A35-4CFC-8CC1-697122641878',
       (SELECT COALESCE(MAX("Sequence"), 0) + 1 FROM "${mjSchema}"."EntityField" WHERE "EntityID" = '44F5D40A-3A35-4CFC-8CC1-697122641878'),
-      'MJConversationID',
-      'MJ Conversation ID',
-      'Primary key of the local MJ: Conversations record.',
-      'uuid',
-      16,
-      0,
-      0,
-      FALSE,
-      NULL,
-      FALSE,
-      TRUE,
-      FALSE,
-      FALSE,
-      NULL,
-      NULL,
-      FALSE,
-      FALSE,
-      FALSE,
-      TRUE,
-      FALSE,
-      FALSE,
-      'Search',
-      NOW() AT TIME ZONE 'UTC',
-      NOW() AT TIME ZONE 'UTC'
+      'MJConversationID', 'MJ Conversation ID', 'Primary key of the local MJ: Conversations record.',
+      'uniqueidentifier', 16, 0, 0, FALSE, NULL,
+      FALSE, TRUE, FALSE, FALSE,
+      NULL, NULL, FALSE,
+      FALSE, FALSE,
+      TRUE, FALSE, FALSE, 'Search',
+      NOW(), NOW()
     );
   END IF;
 END $$;
@@ -250,30 +245,13 @@ BEGIN
       '4a26459b-bb6d-41cd-a521-ff9d1c51973f',
       '44F5D40A-3A35-4CFC-8CC1-697122641878',
       (SELECT COALESCE(MAX("Sequence"), 0) + 1 FROM "${mjSchema}"."EntityField" WHERE "EntityID" = '44F5D40A-3A35-4CFC-8CC1-697122641878'),
-      'BranchKey',
-      'Branch Key',
-      'Deterministic hash of the live, on-branch ancestor message lineage in MJ Explorer.',
-      'varchar',
-      256,
-      0,
-      0,
-      FALSE,
-      NULL,
-      FALSE,
-      TRUE,
-      FALSE,
-      FALSE,
-      NULL,
-      NULL,
-      FALSE,
-      FALSE,
-      FALSE,
-      TRUE,
-      FALSE,
-      FALSE,
-      'Search',
-      NOW() AT TIME ZONE 'UTC',
-      NOW() AT TIME ZONE 'UTC'
+      'BranchKey', 'Branch Key', 'Deterministic hash of the live, on-branch ancestor message lineage in MJ Explorer.',
+      'nvarchar', 256, 0, 0, FALSE, NULL,
+      FALSE, TRUE, FALSE, FALSE,
+      NULL, NULL, FALSE,
+      FALSE, FALSE,
+      TRUE, FALSE, FALSE, 'Search',
+      NOW(), NOW()
     );
   END IF;
 END $$;
@@ -293,30 +271,13 @@ BEGIN
       '641c715c-2216-4635-9901-8df21fec6d45',
       '44F5D40A-3A35-4CFC-8CC1-697122641878',
       (SELECT COALESCE(MAX("Sequence"), 0) + 1 FROM "${mjSchema}"."EntityField" WHERE "EntityID" = '44F5D40A-3A35-4CFC-8CC1-697122641878'),
-      'BettyConversationID',
-      'Betty Conversation ID',
-      'Remote Betty Cloud conversationId returned by POST /betty/v1/messages for this branch.',
-      'varchar',
-      256,
-      0,
-      0,
-      FALSE,
-      NULL,
-      FALSE,
-      TRUE,
-      FALSE,
-      FALSE,
-      NULL,
-      NULL,
-      FALSE,
-      FALSE,
-      FALSE,
-      TRUE,
-      FALSE,
-      FALSE,
-      'Search',
-      NOW() AT TIME ZONE 'UTC',
-      NOW() AT TIME ZONE 'UTC'
+      'BettyConversationID', 'Betty Conversation ID', 'Remote Betty Cloud conversationId returned by POST /betty/v1/messages for this branch.',
+      'nvarchar', 256, 0, 0, FALSE, NULL,
+      FALSE, TRUE, FALSE, FALSE,
+      NULL, NULL, FALSE,
+      FALSE, FALSE,
+      TRUE, FALSE, FALSE, 'Search',
+      NOW(), NOW()
     );
   END IF;
 END $$;
@@ -336,30 +297,13 @@ BEGIN
       'f2c8730e-556d-41ca-9691-272f7c49f1b6',
       '44F5D40A-3A35-4CFC-8CC1-697122641878',
       (SELECT COALESCE(MAX("Sequence"), 0) + 1 FROM "${mjSchema}"."EntityField" WHERE "EntityID" = '44F5D40A-3A35-4CFC-8CC1-697122641878'),
-      '__mj_CreatedAt',
-      'Created At',
-      NULL,
-      'timestamptz',
-      10,
-      34,
-      7,
-      FALSE,
-      '(now() AT TIME ZONE ''UTC'')',
-      FALSE,
-      FALSE,
-      FALSE,
-      FALSE,
-      NULL,
-      NULL,
-      FALSE,
-      FALSE,
-      FALSE,
-      TRUE,
-      FALSE,
-      FALSE,
-      'Search',
-      NOW() AT TIME ZONE 'UTC',
-      NOW() AT TIME ZONE 'UTC'
+      '__mj_CreatedAt', 'Created At', NULL,
+      'datetimeoffset', 10, 34, 7, FALSE, 'now()',
+      FALSE, FALSE, FALSE, FALSE,
+      NULL, NULL, FALSE,
+      FALSE, FALSE,
+      TRUE, FALSE, FALSE, 'Search',
+      NOW(), NOW()
     );
   END IF;
 END $$;
@@ -379,30 +323,13 @@ BEGIN
       'b3d9fc61-15c4-4832-9e60-c2279afd13b6',
       '44F5D40A-3A35-4CFC-8CC1-697122641878',
       (SELECT COALESCE(MAX("Sequence"), 0) + 1 FROM "${mjSchema}"."EntityField" WHERE "EntityID" = '44F5D40A-3A35-4CFC-8CC1-697122641878'),
-      '__mj_UpdatedAt',
-      'Updated At',
-      NULL,
-      'timestamptz',
-      10,
-      34,
-      7,
-      FALSE,
-      '(now() AT TIME ZONE ''UTC'')',
-      FALSE,
-      FALSE,
-      FALSE,
-      FALSE,
-      NULL,
-      NULL,
-      FALSE,
-      FALSE,
-      FALSE,
-      FALSE,
-      FALSE,
-      FALSE,
-      'Search',
-      NOW() AT TIME ZONE 'UTC',
-      NOW() AT TIME ZONE 'UTC'
+      '__mj_UpdatedAt', 'Updated At', NULL,
+      'datetimeoffset', 10, 34, 7, FALSE, 'now()',
+      FALSE, FALSE, FALSE, FALSE,
+      NULL, NULL, FALSE,
+      FALSE, FALSE,
+      FALSE, FALSE, FALSE, 'Search',
+      NOW(), NOW()
     );
   END IF;
 END $$;
@@ -422,30 +349,13 @@ BEGIN
       'b34b7296-b07d-48da-aad6-6d534e23da11',
       'EDFFD26B-677C-4CA3-BDFD-CABF874F6CDC',
       (SELECT COALESCE(MAX("Sequence"), 0) + 1 FROM "${mjSchema}"."EntityField" WHERE "EntityID" = 'EDFFD26B-677C-4CA3-BDFD-CABF874F6CDC'),
-      'ID',
-      'ID',
-      NULL,
-      'uuid',
-      16,
-      0,
-      0,
-      FALSE,
-      'gen_random_uuid()',
-      FALSE,
-      FALSE,
-      FALSE,
-      FALSE,
-      NULL,
-      NULL,
-      FALSE,
-      FALSE,
-      FALSE,
-      FALSE,
-      TRUE,
-      TRUE,
-      'Search',
-      NOW() AT TIME ZONE 'UTC',
-      NOW() AT TIME ZONE 'UTC'
+      'ID', 'ID', NULL,
+      'uniqueidentifier', 16, 0, 0, FALSE, 'gen_random_uuid()',
+      FALSE, FALSE, FALSE, FALSE,
+      NULL, NULL, FALSE,
+      FALSE, FALSE,
+      FALSE, TRUE, TRUE, 'Search',
+      NOW(), NOW()
     );
   END IF;
 END $$;
@@ -465,30 +375,13 @@ BEGIN
       'fbafd60d-56d8-4dfd-8140-512164b99d40',
       'EDFFD26B-677C-4CA3-BDFD-CABF874F6CDC',
       (SELECT COALESCE(MAX("Sequence"), 0) + 1 FROM "${mjSchema}"."EntityField" WHERE "EntityID" = 'EDFFD26B-677C-4CA3-BDFD-CABF874F6CDC'),
-      'Key',
-      'Key',
-      'Unique setting key (e.g. allowLocalDataReads, dataSharingLevel, allowedDelegatedAgents).',
-      'varchar',
-      200,
-      0,
-      0,
-      FALSE,
-      NULL,
-      FALSE,
-      TRUE,
-      FALSE,
-      FALSE,
-      NULL,
-      NULL,
-      FALSE,
-      FALSE,
-      FALSE,
-      TRUE,
-      FALSE,
-      TRUE,
-      'Search',
-      NOW() AT TIME ZONE 'UTC',
-      NOW() AT TIME ZONE 'UTC'
+      'Key', 'Key', 'Unique setting key (e.g. allowLocalDataReads, dataSharingLevel, allowedDelegatedAgents).',
+      'nvarchar', 200, 0, 0, FALSE, NULL,
+      FALSE, TRUE, FALSE, FALSE,
+      NULL, NULL, FALSE,
+      FALSE, FALSE,
+      TRUE, FALSE, TRUE, 'Search',
+      NOW(), NOW()
     );
   END IF;
 END $$;
@@ -508,30 +401,13 @@ BEGIN
       '63ae9df2-ab42-464e-bd59-2b980c8bb0f1',
       'EDFFD26B-677C-4CA3-BDFD-CABF874F6CDC',
       (SELECT COALESCE(MAX("Sequence"), 0) + 1 FROM "${mjSchema}"."EntityField" WHERE "EntityID" = 'EDFFD26B-677C-4CA3-BDFD-CABF874F6CDC'),
-      'Value',
-      'Value',
-      'Serialized setting value (boolean string, enum string, or JSON array).',
-      'varchar',
-      -1,
-      0,
-      0,
-      TRUE,
-      NULL,
-      FALSE,
-      TRUE,
-      FALSE,
-      FALSE,
-      NULL,
-      NULL,
-      FALSE,
-      FALSE,
-      FALSE,
-      TRUE,
-      FALSE,
-      FALSE,
-      'Search',
-      NOW() AT TIME ZONE 'UTC',
-      NOW() AT TIME ZONE 'UTC'
+      'Value', 'Value', 'Serialized setting value (boolean string, enum string, or JSON array).',
+      'nvarchar', -1, 0, 0, TRUE, NULL,
+      FALSE, TRUE, FALSE, FALSE,
+      NULL, NULL, FALSE,
+      FALSE, FALSE,
+      TRUE, FALSE, FALSE, 'Search',
+      NOW(), NOW()
     );
   END IF;
 END $$;
@@ -551,30 +427,13 @@ BEGIN
       'ec6d72a3-7962-4791-9c67-99a9547e7116',
       'EDFFD26B-677C-4CA3-BDFD-CABF874F6CDC',
       (SELECT COALESCE(MAX("Sequence"), 0) + 1 FROM "${mjSchema}"."EntityField" WHERE "EntityID" = 'EDFFD26B-677C-4CA3-BDFD-CABF874F6CDC'),
-      'Description',
-      'Description',
-      'Human-readable explanation of what this policy setting controls.',
-      'varchar',
-      1000,
-      0,
-      0,
-      TRUE,
-      NULL,
-      FALSE,
-      TRUE,
-      FALSE,
-      FALSE,
-      NULL,
-      NULL,
-      FALSE,
-      FALSE,
-      FALSE,
-      TRUE,
-      FALSE,
-      FALSE,
-      'Search',
-      NOW() AT TIME ZONE 'UTC',
-      NOW() AT TIME ZONE 'UTC'
+      'Description', 'Description', 'Human-readable explanation of what this policy setting controls.',
+      'nvarchar', 1000, 0, 0, TRUE, NULL,
+      FALSE, TRUE, FALSE, FALSE,
+      NULL, NULL, FALSE,
+      FALSE, FALSE,
+      TRUE, FALSE, FALSE, 'Search',
+      NOW(), NOW()
     );
   END IF;
 END $$;
@@ -594,30 +453,13 @@ BEGIN
       '47b55eb1-e07e-46f1-9cdd-2eb8a10f4de7',
       'EDFFD26B-677C-4CA3-BDFD-CABF874F6CDC',
       (SELECT COALESCE(MAX("Sequence"), 0) + 1 FROM "${mjSchema}"."EntityField" WHERE "EntityID" = 'EDFFD26B-677C-4CA3-BDFD-CABF874F6CDC'),
-      '__mj_CreatedAt',
-      'Created At',
-      NULL,
-      'timestamptz',
-      10,
-      34,
-      7,
-      FALSE,
-      '(now() AT TIME ZONE ''UTC'')',
-      FALSE,
-      FALSE,
-      FALSE,
-      FALSE,
-      NULL,
-      NULL,
-      FALSE,
-      FALSE,
-      FALSE,
-      TRUE,
-      FALSE,
-      FALSE,
-      'Search',
-      NOW() AT TIME ZONE 'UTC',
-      NOW() AT TIME ZONE 'UTC'
+      '__mj_CreatedAt', 'Created At', NULL,
+      'datetimeoffset', 10, 34, 7, FALSE, 'now()',
+      FALSE, FALSE, FALSE, FALSE,
+      NULL, NULL, FALSE,
+      FALSE, FALSE,
+      TRUE, FALSE, FALSE, 'Search',
+      NOW(), NOW()
     );
   END IF;
 END $$;
@@ -637,30 +479,13 @@ BEGIN
       '0e1f7c1f-9c5a-4867-bc52-cf762f5d6654',
       'EDFFD26B-677C-4CA3-BDFD-CABF874F6CDC',
       (SELECT COALESCE(MAX("Sequence"), 0) + 1 FROM "${mjSchema}"."EntityField" WHERE "EntityID" = 'EDFFD26B-677C-4CA3-BDFD-CABF874F6CDC'),
-      '__mj_UpdatedAt',
-      'Updated At',
-      NULL,
-      'timestamptz',
-      10,
-      34,
-      7,
-      FALSE,
-      '(now() AT TIME ZONE ''UTC'')',
-      FALSE,
-      FALSE,
-      FALSE,
-      FALSE,
-      NULL,
-      NULL,
-      FALSE,
-      FALSE,
-      FALSE,
-      FALSE,
-      FALSE,
-      FALSE,
-      'Search',
-      NOW() AT TIME ZONE 'UTC',
-      NOW() AT TIME ZONE 'UTC'
+      '__mj_UpdatedAt', 'Updated At', NULL,
+      'datetimeoffset', 10, 34, 7, FALSE, 'now()',
+      FALSE, FALSE, FALSE, FALSE,
+      NULL, NULL, FALSE,
+      FALSE, FALSE,
+      FALSE, FALSE, FALSE, 'Search',
+      NOW(), NOW()
     );
   END IF;
 END $$;
@@ -724,7 +549,7 @@ $$ LANGUAGE plpgsql;
 CREATE OR REPLACE FUNCTION "${flyway:defaultSchema}"."fn_trg_update_setting"()
 RETURNS TRIGGER AS $$
 BEGIN
-    NEW."__mj_UpdatedAt" := NOW() AT TIME ZONE 'UTC';
+    NEW."__mj_UpdatedAt" := NOW();
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
@@ -753,6 +578,7 @@ $$ LANGUAGE plpgsql;
 -- CRUD Functions & Triggers for ConversationThread
 CREATE OR REPLACE FUNCTION "${flyway:defaultSchema}"."spCreateConversationThread"(
     p_id UUID DEFAULT NULL,
+    p_userid UUID DEFAULT NULL,
     p_mjconversationid UUID DEFAULT NULL,
     p_branchkey VARCHAR(128) DEFAULT NULL,
     p_bettyconversationid VARCHAR(128) DEFAULT NULL
@@ -761,14 +587,15 @@ DECLARE
     v_new_id UUID;
 BEGIN
     v_new_id := COALESCE(p_id, gen_random_uuid());
-    INSERT INTO "${flyway:defaultSchema}"."ConversationThread" ("ID", "MJConversationID", "BranchKey", "BettyConversationID")
-    VALUES (v_new_id, p_mjconversationid, p_branchkey, p_bettyconversationid);
+    INSERT INTO "${flyway:defaultSchema}"."ConversationThread" ("ID", "UserID", "MJConversationID", "BranchKey", "BettyConversationID")
+    VALUES (v_new_id, p_userid, p_mjconversationid, p_branchkey, p_bettyconversationid);
     RETURN QUERY SELECT * FROM "${flyway:defaultSchema}"."vwConversationThreads" WHERE "ID" = v_new_id;
 END;
 $$ LANGUAGE plpgsql;
 
 CREATE OR REPLACE FUNCTION "${flyway:defaultSchema}"."spUpdateConversationThread"(
     p_id UUID,
+    p_userid UUID DEFAULT NULL,
     p_mjconversationid UUID DEFAULT NULL,
     p_branchkey VARCHAR(128) DEFAULT NULL,
     p_bettyconversationid VARCHAR(128) DEFAULT NULL
@@ -778,6 +605,7 @@ DECLARE
 BEGIN
     UPDATE "${flyway:defaultSchema}"."ConversationThread"
     SET
+        "UserID" = COALESCE(p_userid, "UserID"),
         "MJConversationID" = COALESCE(p_mjconversationid, "MJConversationID"),
         "BranchKey" = COALESCE(p_branchkey, "BranchKey"),
         "BettyConversationID" = COALESCE(p_bettyconversationid, "BettyConversationID")
@@ -793,7 +621,7 @@ $$ LANGUAGE plpgsql;
 CREATE OR REPLACE FUNCTION "${flyway:defaultSchema}"."fn_trg_update_conversationthread"()
 RETURNS TRIGGER AS $$
 BEGIN
-    NEW."__mj_UpdatedAt" := NOW() AT TIME ZONE 'UTC';
+    NEW."__mj_UpdatedAt" := NOW();
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
@@ -818,3 +646,59 @@ BEGIN
     END IF;
 END;
 $$ LANGUAGE plpgsql;
+
+-- ============================================================================
+-- PostgreSQL Role Grants & Least-Privilege Revokes (cdp_UI, cdp_Developer, cdp_Integration)
+-- Matches MJ 6.3 PostgreSQLCodeGenProvider SECURITY INVOKER grant contract so
+-- non-superuser MJAPI PostgreSQL connections succeed cleanly.
+-- ============================================================================
+
+REVOKE ALL ON TABLE "${flyway:defaultSchema}"."Setting" FROM PUBLIC;
+REVOKE ALL ON TABLE "${flyway:defaultSchema}"."ConversationThread" FROM PUBLIC;
+REVOKE ALL ON TABLE "${flyway:defaultSchema}"."vwSettings" FROM PUBLIC;
+REVOKE ALL ON TABLE "${flyway:defaultSchema}"."vwConversationThreads" FROM PUBLIC;
+
+REVOKE EXECUTE ON FUNCTION "${flyway:defaultSchema}"."spCreateSetting"(UUID, VARCHAR, BOOLEAN, TEXT, BOOLEAN, VARCHAR) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION "${flyway:defaultSchema}"."spUpdateSetting"(UUID, VARCHAR, BOOLEAN, TEXT, BOOLEAN, VARCHAR) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION "${flyway:defaultSchema}"."spDeleteSetting"(UUID) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION "${flyway:defaultSchema}"."spCreateConversationThread"(UUID, UUID, UUID, VARCHAR, VARCHAR) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION "${flyway:defaultSchema}"."spUpdateConversationThread"(UUID, UUID, UUID, VARCHAR, VARCHAR) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION "${flyway:defaultSchema}"."spDeleteConversationThread"(UUID) FROM PUBLIC;
+
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'cdp_UI') THEN
+        EXECUTE 'GRANT USAGE ON SCHEMA "${flyway:defaultSchema}" TO "cdp_UI"';
+        EXECUTE 'GRANT SELECT ON "${flyway:defaultSchema}"."vwSettings" TO "cdp_UI"';
+        EXECUTE 'REVOKE ALL ON "${flyway:defaultSchema}"."vwConversationThreads" FROM "cdp_UI"';
+        EXECUTE 'REVOKE ALL ON TABLE "${flyway:defaultSchema}"."ConversationThread" FROM "cdp_UI"';
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'cdp_Developer') THEN
+        EXECUTE 'GRANT USAGE ON SCHEMA "${flyway:defaultSchema}" TO "cdp_Developer"';
+        EXECUTE 'GRANT SELECT ON "${flyway:defaultSchema}"."vwSettings" TO "cdp_Developer"';
+        EXECUTE 'GRANT SELECT ON "${flyway:defaultSchema}"."vwConversationThreads" TO "cdp_Developer"';
+        EXECUTE 'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "${flyway:defaultSchema}"."Setting" TO "cdp_Developer"';
+        EXECUTE 'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "${flyway:defaultSchema}"."ConversationThread" TO "cdp_Developer"';
+        EXECUTE 'GRANT EXECUTE ON FUNCTION "${flyway:defaultSchema}"."spCreateSetting"(UUID, VARCHAR, BOOLEAN, TEXT, BOOLEAN, VARCHAR) TO "cdp_Developer"';
+        EXECUTE 'GRANT EXECUTE ON FUNCTION "${flyway:defaultSchema}"."spUpdateSetting"(UUID, VARCHAR, BOOLEAN, TEXT, BOOLEAN, VARCHAR) TO "cdp_Developer"';
+        EXECUTE 'GRANT EXECUTE ON FUNCTION "${flyway:defaultSchema}"."spDeleteSetting"(UUID) TO "cdp_Developer"';
+        EXECUTE 'GRANT EXECUTE ON FUNCTION "${flyway:defaultSchema}"."spCreateConversationThread"(UUID, UUID, UUID, VARCHAR, VARCHAR) TO "cdp_Developer"';
+        EXECUTE 'GRANT EXECUTE ON FUNCTION "${flyway:defaultSchema}"."spUpdateConversationThread"(UUID, UUID, UUID, VARCHAR, VARCHAR) TO "cdp_Developer"';
+        EXECUTE 'GRANT EXECUTE ON FUNCTION "${flyway:defaultSchema}"."spDeleteConversationThread"(UUID) TO "cdp_Developer"';
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'cdp_Integration') THEN
+        EXECUTE 'GRANT USAGE ON SCHEMA "${flyway:defaultSchema}" TO "cdp_Integration"';
+        EXECUTE 'GRANT SELECT ON "${flyway:defaultSchema}"."vwSettings" TO "cdp_Integration"';
+        EXECUTE 'GRANT SELECT ON "${flyway:defaultSchema}"."vwConversationThreads" TO "cdp_Integration"';
+        EXECUTE 'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "${flyway:defaultSchema}"."Setting" TO "cdp_Integration"';
+        EXECUTE 'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "${flyway:defaultSchema}"."ConversationThread" TO "cdp_Integration"';
+        EXECUTE 'GRANT EXECUTE ON FUNCTION "${flyway:defaultSchema}"."spCreateSetting"(UUID, VARCHAR, BOOLEAN, TEXT, BOOLEAN, VARCHAR) TO "cdp_Integration"';
+        EXECUTE 'GRANT EXECUTE ON FUNCTION "${flyway:defaultSchema}"."spUpdateSetting"(UUID, VARCHAR, BOOLEAN, TEXT, BOOLEAN, VARCHAR) TO "cdp_Integration"';
+        EXECUTE 'GRANT EXECUTE ON FUNCTION "${flyway:defaultSchema}"."spDeleteSetting"(UUID) TO "cdp_Integration"';
+        EXECUTE 'GRANT EXECUTE ON FUNCTION "${flyway:defaultSchema}"."spCreateConversationThread"(UUID, UUID, UUID, VARCHAR, VARCHAR) TO "cdp_Integration"';
+        EXECUTE 'GRANT EXECUTE ON FUNCTION "${flyway:defaultSchema}"."spUpdateConversationThread"(UUID, UUID, UUID, VARCHAR, VARCHAR) TO "cdp_Integration"';
+        EXECUTE 'GRANT EXECUTE ON FUNCTION "${flyway:defaultSchema}"."spDeleteConversationThread"(UUID) TO "cdp_Integration"';
+    END IF;
+END $$;

@@ -10,6 +10,38 @@ export const BETTY_CLIENT_SETTING_KEYS = {
     AllowedDelegatedAgents: 'allowedDelegatedAgents',
 } as const;
 
+/**
+ * Normalizes an action or tool name so human display names (`"Betty - Ask"`, `"Scoped Search"`)
+ * and MJ 6.3 sanitized tool names (`"betty_-_ask"`, `"scoped_search"`, `"execute_agent"`)
+ * map to a single canonical comparison key.
+ */
+export function normalizeActionToolName(name: string): string {
+    return name
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim();
+}
+
+/** Betty Cloud actions that are unconditionally allowed under Option B. */
+export const BETTY_CLOUD_ACTION_NAMES: ReadonlySet<string> = new Set([
+    normalizeActionToolName('Betty - Ask'),
+    normalizeActionToolName('Betty - Search Knowledge Base'),
+    normalizeActionToolName('Betty - Summarize Sources'),
+    normalizeActionToolName('Betty - Summarize'),
+]);
+
+/** Local non-data utility/artifact actions that do not read local MJ database records. */
+export const BETTY_SAFE_LOCAL_ACTION_NAMES: ReadonlySet<string> = new Set([
+    normalizeActionToolName('Create Governed Artifact'),
+    normalizeActionToolName('Inspect Governed Artifact'),
+    normalizeActionToolName('Mutate Governed Artifact'),
+    normalizeActionToolName('List Workspace Artifacts'),
+    normalizeActionToolName('Find Candidate Agents'),
+]);
+
+export const EXECUTE_AGENT_CANONICAL_NAME = normalizeActionToolName('Execute Agent');
+
 export const LOCAL_DATA_READ_ACTION_NAMES: ReadonlySet<string> = new Set([
     'scoped search',
     'get record',
@@ -170,9 +202,37 @@ export function canUseLocalDataTools(settings: ResolvedBettyClientSettings): boo
     return settings.AllowLocalDataReads && settings.DataSharingLevel === 'local-read-only';
 }
 
-/** Returns true iff `actionName` is a local MJ data-reading action gated by `AllowLocalDataReads`. */
+/**
+ * Returns true iff `actionName` is explicitly allowlisted to run without `AllowLocalDataReads`
+ * (the 3 Betty Cloud actions plus safe artifact/discovery tools that never read local DB rows).
+ */
+export function isAlwaysAllowedBettyAction(actionName: string): boolean {
+    const key = normalizeActionToolName(actionName);
+    return BETTY_CLOUD_ACTION_NAMES.has(key) || BETTY_SAFE_LOCAL_ACTION_NAMES.has(key);
+}
+
+/** Returns true iff `actionName` refers to MJ's `Execute Agent` action (exact or sanitized). */
+export function isExecuteAgentAction(actionName: string): boolean {
+    return normalizeActionToolName(actionName) === EXECUTE_AGENT_CANONICAL_NAME;
+}
+
+/**
+ * Fail-closed classification: ANY action that is neither explicitly allowlisted (Betty Cloud /
+ * safe artifact tools) nor `Execute Agent` (gated separately by `allowedDelegatedAgents`) is
+ * treated as a local data/execution action requiring `AllowLocalDataReads === true`.
+ */
 export function isLocalDataReadAction(actionName: string): boolean {
-    return LOCAL_DATA_READ_ACTION_NAMES.has(actionName.trim().toLowerCase());
+    const key = normalizeActionToolName(actionName);
+    if (!key) {
+        return true;
+    }
+    if (BETTY_CLOUD_ACTION_NAMES.has(key) || BETTY_SAFE_LOCAL_ACTION_NAMES.has(key)) {
+        return false;
+    }
+    if (key === EXECUTE_AGENT_CANONICAL_NAME) {
+        return false;
+    }
+    return true;
 }
 
 /**

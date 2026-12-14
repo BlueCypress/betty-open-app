@@ -58,6 +58,15 @@ describe('betty-records (UUID lookup, full-row self-heal, safe teardown)', () =>
             if (params.EntityName === 'MJ: AI Agent Categories') {
                 return { Success: true, Results: [{ ID: 'ASSISTANT-CAT-ID' }] };
             }
+            if (params.EntityName === 'MJ: Template Content Types') {
+                return { Success: true, Results: [{ ID: 'TEXT-CONTENT-TYPE-ID' }] };
+            }
+            if (params.EntityName === 'MJ: AI Prompt Types') {
+                return { Success: true, Results: [{ ID: 'CHAT-PROMPT-TYPE-ID' }] };
+            }
+            if (params.EntityName === 'MJ: Actions' && params.ExtraFilter?.includes("Name='Betty - ")) {
+                return { Success: true, Results: [{ ID: 'BETTY-ACTION-ID' }] };
+            }
             if (params.EntityName === 'MJ: AI Models') {
                 // Only Gemini 3.5 Flash exists on this host — others must be skipped cleanly
                 if (params.ExtraFilter?.includes('Gemini 3.5 Flash')) {
