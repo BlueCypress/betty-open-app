@@ -45,6 +45,6 @@
   "license": "ISC",
   "repository": {
     "type": "git",
-    "url": "https://github.com/BlueCypress/betty-open-app"
+    "url": "git+https://github.com/BlueCypress/betty-open-app.git"
   }
 }
