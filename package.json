@@ -1,7 +1,7 @@
 {
   "name": "betty-open-app",
   "private": true,
-  "description": "Betty Local Open App — monorepo for @bluecypress/betty-client (standalone HTTP/SSE client), @bluecypress/betty-core (config, policy settings, entity record seeding & install/upgrade/teardown hooks), @bluecypress/betty-server (local Loop agent, actions, branch threading & boot middleware), and @bluecypress/betty-ng-client (Explorer Betty Admin settings UI).",
+  "description": "Betty Local Open App — monorepo for @meetbetty/client (standalone HTTP/SSE client), @meetbetty/core (config, policy settings, entity record seeding & install/upgrade/teardown hooks), @meetbetty/server (local Loop agent, actions, branch threading & boot middleware), and @meetbetty/ng-client (Explorer Betty Admin settings UI).",
   "license": "ISC",
   "repository": {
     "type": "git",
@@ -16,12 +16,12 @@
   "scripts": {
     "change": "changeset",
     "version": "changeset version",
-    "build": "npm run build -w @bluecypress/betty-client && npm run build -w @bluecypress/betty-core && npm run build -w @bluecypress/betty-server && npm run build -w @bluecypress/betty-ng-client",
-    "test": "npm run test -w @bluecypress/betty-client && npm run test -w @bluecypress/betty-core && npm run test -w @bluecypress/betty-server && npm run test -w @bluecypress/betty-ng-client",
+    "build": "npm run build -w @meetbetty/client && npm run build -w @meetbetty/core && npm run build -w @meetbetty/server && npm run build -w @meetbetty/ng-client",
+    "test": "npm run test -w @meetbetty/client && npm run test -w @meetbetty/core && npm run test -w @meetbetty/server && npm run test -w @meetbetty/ng-client",
     "validate:manifest": "node scripts/validate-manifest.mjs",
-    "watch:client": "npm run watch -w @bluecypress/betty-client",
-    "watch:core": "npm run watch -w @bluecypress/betty-core",
-    "watch:server": "npm run watch -w @bluecypress/betty-server",
+    "watch:client": "npm run watch -w @meetbetty/client",
+    "watch:core": "npm run watch -w @meetbetty/core",
+    "watch:server": "npm run watch -w @meetbetty/server",
     "mj:migrate:convert": "mj migrate convert --split --source-dir ./migrations --output-dir ./migrations-pg --schema betty_client"
   },
   "devDependencies": {

@@ -19,7 +19,7 @@ import {
     DEFAULT_BETTY_CLIENT_SETTINGS,
     parseBettyClientSettings,
     type ResolvedBettyClientSettings,
-} from '@bluecypress/betty-core';
+} from '@meetbetty/core';
 
 const TEST_USER = { ID: 'USER-100', Name: 'Standard User' } as UserInfo;
 

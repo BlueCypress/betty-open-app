@@ -10,7 +10,7 @@ import { BettySummarizeAction } from './actions/betty-summarize.action.js';
 const here = fileURLToPath(new URL('.', import.meta.url));
 
 /**
- * GraphQL resolver globs consumed by MJAPI `ServerBootstrap` when `@bluecypress/betty-server`
+ * GraphQL resolver globs consumed by MJAPI `ServerBootstrap` when `@meetbetty/server`
  * is loaded via `dynamicPackages.server[]`. Required because `mj app install` excludes
  * `betty_client` from host CodeGen (`AddExcludeSchema`), so without `RESOLVER_PATHS` Explorer
  * reads (`RunView`) work while mutations (`CreatebettyclientSetting`/`UpdatebettyclientSetting`)

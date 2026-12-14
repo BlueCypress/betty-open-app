@@ -21,8 +21,8 @@ mj app upgrade betty-client --version 0.1.0 --verbose
 
 The upgrade:
 - Applies any new `betty_client` migrations (SQL Server or PostgreSQL; entity metadata and CRUD objects ship inline — no deploy-time CodeGen required).
-- Updates `@bluecypress/betty-*` packages in `apps/MJAPI/package.json` and `apps/MJExplorer/package.json`.
-- Runs `@bluecypress/betty-core/upgrade` to reconcile the `Betty` Loop agent, actions, and prompts **without resetting** your `betty_client.Setting` policy choices or `"Betty API"` credential.
+- Updates `@meetbetty/*` packages in `apps/MJAPI/package.json` and `apps/MJExplorer/package.json`.
+- Runs `@meetbetty/core/upgrade` to reconcile the `Betty` Loop agent, actions, and prompts **without resetting** your `betty_client.Setting` policy choices or `"Betty API"` credential.
 
 Then rebuild and restart MJAPI + MJExplorer:
 ```bash
@@ -38,4 +38,4 @@ For MJ Central-managed client repos, dispatch `mj-app-manage.yml` with `command=
 mj app remove betty-client
 ```
 
-Runs `@bluecypress/betty-core/teardown`, removing Betty Local Open App actions, prompts, templates, and the `"Betty API"` credential, and setting the legacy `Betty` agent (`6C350E8D-5005-43C5-968C-D535202192CC`) back to `Status = 'Disabled'` without deleting run history.
+Runs `@meetbetty/core/teardown`, removing Betty Local Open App actions, prompts, templates, and the `"Betty API"` credential, and setting the legacy `Betty` agent (`6C350E8D-5005-43C5-968C-D535202192CC`) back to `Status = 'Disabled'` without deleting run history.

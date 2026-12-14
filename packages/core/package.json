@@ -1,5 +1,5 @@
 {
-  "name": "@bluecypress/betty-core",
+  "name": "@meetbetty/core",
   "type": "module",
   "version": "0.1.0",
   "description": "Betty Local Open App shared foundation — config & API key resolution, fail-closed policy settings (betty_client.Setting), entity-layer record seeding/reconciliation, and in-process install/upgrade/teardown hooks.",
@@ -42,7 +42,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@bluecypress/betty-client": "0.1.0"
+    "@meetbetty/client": "0.1.0"
   },
   "peerDependencies": {
     "@memberjunction/core": "^6.3.0-edge.0",

@@ -7,7 +7,7 @@ import {
     BETTY_CREDENTIAL_TYPE,
     ensureBettyRecords,
     resolveBettyConnection,
-} from '@bluecypress/betty-core';
+} from '@meetbetty/core';
 
 // Side-effect imports so all @RegisterClass decorators execute when middleware loads.
 import './betty-local-agent.js';

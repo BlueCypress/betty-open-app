@@ -4,7 +4,7 @@
   "commit": true,
   "fixed": [
     [
-      "@bluecypress/betty-*"
+      "@meetbetty/*"
     ]
   ],
   "linked": [],

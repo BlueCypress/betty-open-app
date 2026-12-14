@@ -1,7 +1,7 @@
 import type { ActionParam, ActionResultSimple, RunActionParams } from '@memberjunction/actions-base';
 import { LogError } from '@memberjunction/core';
-import { BettyApiError, BettyClient } from '@bluecypress/betty-client';
-import { resolveBettyConnection } from '@bluecypress/betty-core';
+import { BettyApiError, BettyClient } from '@meetbetty/client';
+import { resolveBettyConnection } from '@meetbetty/core';
 
 export function getStringParam(params: RunActionParams, name: string): string | undefined {
     const target = name.trim().toLowerCase();

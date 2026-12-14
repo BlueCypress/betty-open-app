@@ -2,7 +2,7 @@
  * TypeGraphQL CRUD and View Resolvers for the `betty_client` Open App schema.
  *
  * MemberJunction's Open App installer excludes `betty_client` from host CodeGen
- * (`AddExcludeSchema`), so `@bluecypress/betty-server` MUST ship and export these
+ * (`AddExcludeSchema`), so `@meetbetty/server` MUST ship and export these
  * resolvers via `RESOLVER_PATHS` for MJAPI's `ServerBootstrap` to mount
  * `CreatebettyclientSetting`, `UpdatebettyclientSetting`, `DeletebettyclientSetting`, etc.
  * into the live GraphQL schema (used by `BettyAdminSettingsResourceComponent` in MJ Explorer).

@@ -1,5 +1,5 @@
 {
-  "name": "@bluecypress/betty-server",
+  "name": "@meetbetty/server",
   "type": "module",
   "version": "0.1.0",
   "description": "Betty Local Open App server runtime — BettyLocalAgent (policy-gated MJ Loop agent), Betty Cloud actions (Ask, Search, Summarize), branch-safe history filtering, and BettyMiddleware boot self-heal.",
@@ -34,8 +34,8 @@
     "access": "public"
   },
   "dependencies": {
-    "@bluecypress/betty-client": "0.1.0",
-    "@bluecypress/betty-core": "0.1.0"
+    "@meetbetty/client": "0.1.0",
+    "@meetbetty/core": "0.1.0"
   },
   "peerDependencies": {
     "@memberjunction/actions": "^6.3.0-edge.0",

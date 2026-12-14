@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { RunActionParams } from '@memberjunction/actions-base';
 import type { UserInfo } from '@memberjunction/core';
-import { BettyApiError, BettyClient, type BettySendMessageOptions } from '@bluecypress/betty-client';
+import { BettyApiError, BettyClient, type BettySendMessageOptions } from '@meetbetty/client';
 import { BettyAskAction } from '../../src/actions/betty-ask.action.js';
 import { BettySearchAction } from '../../src/actions/betty-search.action.js';
 import { BettySummarizeAction } from '../../src/actions/betty-summarize.action.js';

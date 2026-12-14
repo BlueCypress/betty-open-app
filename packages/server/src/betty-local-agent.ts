@@ -21,7 +21,7 @@ import {
     loadBettyClientSettings,
     normalizeActionToolName,
     type ResolvedBettyClientSettings,
-} from '@bluecypress/betty-core';
+} from '@meetbetty/core';
 import {
     computeBranchKey,
     filterActiveBranchMessages,

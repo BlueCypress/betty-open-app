@@ -14,7 +14,7 @@
 import { LogError, LogStatus, type IMetadataProvider, type UserInfo } from '@memberjunction/core';
 import type { MJCredentialEntity } from '@memberjunction/core-entities';
 import { CredentialEngine } from '@memberjunction/credentials';
-import { detectBettyApiVersion } from '@bluecypress/betty-client';
+import { detectBettyApiVersion } from '@meetbetty/client';
 import {
     BETTY_API_VERSION_ENV_VAR,
     BETTY_CREDENTIAL_NAME,

@@ -1,7 +1,7 @@
 name: Release & publish to npm
 
 # Triggered when next merges to main, or manually via workflow_dispatch.
-# Uses @changesets/cli ("fixed": [["@bluecypress/betty-*"]]) to version all four
+# Uses @changesets/cli ("fixed": [["@meetbetty/*"]]) to version all four
 # packages in lockstep, sync mj-app.json version + mjVersionRange, build, publish
 # to npm, tag vX.Y.Z on main, and merge main back into next.
 

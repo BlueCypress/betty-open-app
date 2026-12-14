@@ -27,10 +27,10 @@ When the `"Betty API"` credential is not yet stored (or a field is omitted), Bet
 - `BETTY_API_VERSION` — `'v1'` or `'legacy'` (auto-detected from the endpoint URL when omitted).
 
 ### MJ Central CI Forwarding (`mj-app-manage.yml`)
-When installing or upgrading Betty Local via MJ Central's `mj-app-manage.yml` workflow, forward both secrets into the `Run MJ App command` step so `@bluecypress/betty-core/setup` seeds the `"Betty API"` credential automatically at install time:
+When installing or upgrading Betty Local via MJ Central's `mj-app-manage.yml` workflow, forward both secrets into the `Run MJ App command` step so `@meetbetty/core/setup` seeds the `"Betty API"` credential automatically at install time:
 
 ```yaml
-# Betty Local Open App setup hook (@bluecypress/betty-core/setup) reads
+# Betty Local Open App setup hook (@meetbetty/core/setup) reads
 # BETTY_API_KEY and BETTY_API_BASE_URL at install time to store the
 # tenant's connection in the MJ credential store. Empty when Betty isn't
 # configured — the hook defers.

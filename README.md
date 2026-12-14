@@ -6,10 +6,10 @@ A MemberJunction Open App that installs **Betty Local** onto an MJ instance — 
 
 | Package | Role |
 |---|---|
-| [`@bluecypress/betty-client`](./packages/client) | Standalone zero-MJ HTTP/SSE client for Betty Cloud Public API v1 (`/betty/v1/messages`, `/search`, `/search/summarize`) plus legacy `betty-api.tasio.co` fallback. Directly reusable by multi-tenant integrations (e.g. Izzy). |
-| [`@bluecypress/betty-core`](./packages/core) | Encrypted `CredentialEngine` connection resolution (`"Betty API"` / `API Key with Endpoint`), fail-closed policy settings (`betty_client.Setting`), entity-layer metadata seeding/reconciliation, and in-process `setup` / `upgrade` / `teardown` hooks. |
-| [`@bluecypress/betty-server`](./packages/server) | Runtime package loaded via `dynamicPackages.server` (`startupExport: "registerBetty"`): `BettyLocalAgent` (`Loop`), 3 Betty Cloud actions (`Betty - Ask`, `Betty - Search Knowledge Base`, `Betty - Summarize Sources`) with AbortSignal & live SSE progress relay, branch-safe `ConversationThread` persistence, and `BettyMiddleware` boot self-heal. |
-| [`@bluecypress/betty-ng-client`](./packages/ng-client) | Angular 21 Explorer admin UI (`BettyAdminSettingsResource`) for the **Betty Admin** application (`Betty Administrator` & `Developer` roles), letting admins manage `betty_client.Setting` policy and delegated-agent allowlists with explicit row-reading risk warnings. |
+| [`@meetbetty/client`](./packages/client) | Standalone zero-MJ HTTP/SSE client for Betty Cloud Public API v1 (`/betty/v1/messages`, `/search`, `/search/summarize`) plus legacy `betty-api.tasio.co` fallback. Directly reusable by multi-tenant integrations (e.g. Izzy). |
+| [`@meetbetty/core`](./packages/core) | Encrypted `CredentialEngine` connection resolution (`"Betty API"` / `API Key with Endpoint`), fail-closed policy settings (`betty_client.Setting`), entity-layer metadata seeding/reconciliation, and in-process `setup` / `upgrade` / `teardown` hooks. |
+| [`@meetbetty/server`](./packages/server) | Runtime package loaded via `dynamicPackages.server` (`startupExport: "registerBetty"`): `BettyLocalAgent` (`Loop`), 3 Betty Cloud actions (`Betty - Ask`, `Betty - Search Knowledge Base`, `Betty - Summarize Sources`) with AbortSignal & live SSE progress relay, branch-safe `ConversationThread` persistence, and `BettyMiddleware` boot self-heal. |
+| [`@meetbetty/ng-client`](./packages/ng-client) | Angular 21 Explorer admin UI (`BettyAdminSettingsResource`) for the **Betty Admin** application (`Betty Administrator` & `Developer` roles), letting admins manage `betty_client.Setting` policy and delegated-agent allowlists with explicit row-reading risk warnings. |
 
 ## Installation
 
@@ -26,8 +26,8 @@ mj app install https://github.com/BlueCypress/betty-open-app --verbose
 
 The installer:
 1. Creates the `betty_client` schema and runs standalone SQL Server or PostgreSQL migrations (`Setting` + `ConversationThread` tables with inline CodeGen metadata/views/CRUD sprocs, plus the `Betty Admin` Explorer application and `Betty Administrator` role).
-2. Installs `@bluecypress/betty-server` and `@bluecypress/betty-ng-client` and registers `registerBetty` + `LoadBettyAdminResources`.
-3. Runs the setup hook (`@bluecypress/betty-core/setup`):
+2. Installs `@meetbetty/server` and `@meetbetty/ng-client` and registers `registerBetty` + `LoadBettyAdminResources`.
+3. Runs the setup hook (`@meetbetty/core/setup`):
    - Collects **Betty API Base URL** (no default, preventing cross-tenant misconfiguration) and **Betty API Key** (masked interactively, or from `BETTY_API_BASE_URL` / `BETTY_API_KEY` in CI).
    - Stores both `endpoint` and `apiKey` together in MJ’s encrypted `CredentialEngine` under `"Betty API"` (type `API Key with Endpoint`), editable in MJ Explorer without touching config files.
    - Leaves local MJ data reads and delegated agents strictly **OFF** (fail-closed) in `betty_client.Setting`.

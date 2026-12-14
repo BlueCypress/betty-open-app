@@ -1,7 +1,7 @@
 import { BaseAction } from '@memberjunction/actions';
 import type { ActionResultSimple, RunActionParams } from '@memberjunction/actions-base';
 import { RegisterClass } from '@memberjunction/global';
-import type { BettyClient } from '@bluecypress/betty-client';
+import type { BettyClient } from '@meetbetty/client';
 import {
     createConfiguredBettyClient,
     getNumericParam,

@@ -21,17 +21,17 @@
     "engine": "skyway"
   },
   "packages": {
-    "prefix": "@bluecypress/betty-",
+    "prefix": "@meetbetty/",
     "server": [
       {
-        "name": "@bluecypress/betty-server",
+        "name": "@meetbetty/server",
         "role": "bootstrap",
         "startupExport": "registerBetty"
       }
     ],
     "client": [
       {
-        "name": "@bluecypress/betty-ng-client",
+        "name": "@meetbetty/ng-client",
         "role": "components",
         "startupExport": "LoadBettyAdminResources"
       }
@@ -60,9 +60,9 @@
     }
   },
   "hooks": {
-    "postInstallModule": "@bluecypress/betty-core/setup",
-    "postUpgradeModule": "@bluecypress/betty-core/upgrade",
-    "preRemoveModule": "@bluecypress/betty-core/teardown"
+    "postInstallModule": "@meetbetty/core/setup",
+    "postUpgradeModule": "@meetbetty/core/upgrade",
+    "preRemoveModule": "@meetbetty/core/teardown"
   },
   "categories": [
     "ai"

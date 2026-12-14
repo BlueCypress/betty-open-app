@@ -1,5 +1,5 @@
 {
-  "name": "@bluecypress/betty-ng-client",
+  "name": "@meetbetty/ng-client",
   "version": "0.1.0",
   "description": "Betty Local Open App — Angular Explorer admin UI for configuring Betty Local data-sharing policy and delegated-agent allowlists.",
   "type": "module",

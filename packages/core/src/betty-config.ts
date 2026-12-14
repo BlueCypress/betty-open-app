@@ -1,6 +1,6 @@
 import type { IMetadataProvider, UserInfo } from '@memberjunction/core';
 import { CredentialEngine } from '@memberjunction/credentials';
-import { detectBettyApiVersion, type BettyApiVersion } from '@bluecypress/betty-client';
+import { detectBettyApiVersion, type BettyApiVersion } from '@meetbetty/client';
 
 export const BETTY_CREDENTIAL_NAME = 'Betty API';
 export const BETTY_CREDENTIAL_TYPE = 'API Key with Endpoint';
