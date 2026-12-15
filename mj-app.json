@@ -11,7 +11,7 @@
     "name": "BlueCypress"
   },
   "repository": "https://github.com/BlueCypress/betty-open-app",
-  "mjVersionRange": ">=6.3.0-edge.0 <7.0.0",
+  "mjVersionRange": ">=6.3.0-edge.3 <7.0.0",
   "schema": {
     "name": "betty_client",
     "createIfNotExists": true

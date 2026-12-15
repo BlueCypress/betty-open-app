@@ -30,4 +30,18 @@ describe('RESOLVER_PATHS & betty_client TypeGraphQL CRUD resolvers', () => {
         expect(typeof resolversMod.bettyclientConversationThreadResolver.prototype.UpdatebettyclientConversationThread).toBe('function');
         expect(typeof resolversMod.bettyclientConversationThreadResolver.prototype.DeletebettyclientConversationThread).toBe('function');
     }, 20_000);
+
+    it('compiles Update input classes without own undefined OldValues___ properties (useDefineForClassFields: false)', async () => {
+        // Test the actual tsc-emitted dist artifact: with useDefineForClassFields: true (ES2022 default),
+        // TypeGraphQL instantiating Update*Input produces own key `OldValues___: undefined`, crashing
+        // MJServer's ResolverBase.ReverseMapInputFieldNames when callers omit OldValues___.
+        const distMod = await import('../../dist/generated/betty-client.resolvers.js');
+        const settingInput = new distMod.UpdatebettyclientSettingInput();
+        const threadInput = new distMod.UpdatebettyclientConversationThreadInput();
+
+        expect(Object.keys(settingInput)).not.toContain('OldValues___');
+        expect(Object.keys(settingInput)).not.toContain('RestoreContext___');
+        expect(Object.keys(threadInput)).not.toContain('OldValues___');
+        expect(Object.keys(threadInput)).not.toContain('RestoreContext___');
+    });
 });

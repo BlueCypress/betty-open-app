@@ -4,7 +4,7 @@ This guide covers upgrading an existing MemberJunction instance to a newer relea
 
 ## Before You Start
 1. **Check which database your local `.env` targets.** `mj app upgrade` applies forward-only migrations in the `betty_client` schema.
-2. **Check MJ version compatibility.** Verify your MJ version satisfies `mjVersionRange` in [`mj-app.json`](./mj-app.json) (`>=6.3.0-edge.0 <7.0.0`).
+2. **Check MJ version compatibility.** Verify your MJ version satisfies `mjVersionRange` in [`mj-app.json`](./mj-app.json) (`>=6.3.0-edge.3 <7.0.0`).
 3. **Check current and available versions:**
    ```bash
    mj app info betty-client

@@ -45,10 +45,10 @@
     "@meetbetty/client": "0.1.0"
   },
   "peerDependencies": {
-    "@memberjunction/core": "^6.3.0-edge.0",
-    "@memberjunction/core-entities": "^6.3.0-edge.0",
-    "@memberjunction/credentials": "^6.3.0-edge.0",
-    "@memberjunction/global": "^6.3.0-edge.0"
+    "@memberjunction/core": "^6.3.0-edge.3",
+    "@memberjunction/core-entities": "^6.3.0-edge.3",
+    "@memberjunction/credentials": "^6.3.0-edge.3",
+    "@memberjunction/global": "^6.3.0-edge.3"
   },
   "devDependencies": {
     "@memberjunction/core": "6.3.0-edge.4",

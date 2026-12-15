@@ -14,7 +14,7 @@ A MemberJunction Open App that installs **Betty Local** onto an MJ instance — 
 ## Installation
 
 ### Prerequisites
-1. MemberJunction `>= 6.3.0-edge.0`
+1. MemberJunction `>= 6.3.0-edge.3`
 2. `MJ_BASE_ENCRYPTION_KEY` configured in your MJAPI environment (for encrypting the stored `"Betty API"` credential)
 3. A tenant-scoped Betty API key (`betty:chat` and `betty:search` scopes) and your Betty API Base URL (`https://<host>/betty/v1`)
 
