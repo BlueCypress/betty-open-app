@@ -1,7 +1,7 @@
 {
   "name": "@meetbetty/core",
   "type": "module",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Betty Local Open App shared foundation — config & API key resolution, fail-closed policy settings (betty_client.Setting), entity-layer record seeding/reconciliation, and in-process install/upgrade/teardown hooks.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -42,7 +42,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@meetbetty/client": "0.1.0"
+    "@meetbetty/client": "0.1.1"
   },
   "peerDependencies": {
     "@memberjunction/core": "^6.3.0-edge.3",
