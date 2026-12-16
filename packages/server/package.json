@@ -1,7 +1,7 @@
 {
   "name": "@meetbetty/server",
   "type": "module",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Betty Local Open App server runtime — BettyLocalAgent (policy-gated MJ Loop agent), Betty Cloud actions (Ask, Search, Summarize), branch-safe history filtering, and BettyMiddleware boot self-heal.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -34,8 +34,8 @@
     "access": "public"
   },
   "dependencies": {
-    "@meetbetty/client": "0.1.0",
-    "@meetbetty/core": "0.1.0"
+    "@meetbetty/client": "0.1.1",
+    "@meetbetty/core": "0.1.1"
   },
   "peerDependencies": {
     "@memberjunction/actions": "^6.3.0-edge.3",

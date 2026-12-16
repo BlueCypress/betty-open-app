@@ -1,6 +1,6 @@
 {
   "name": "@meetbetty/ng-client",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Betty Local Open App — Angular Explorer admin UI for configuring Betty Local data-sharing policy and delegated-agent allowlists.",
   "type": "module",
   "main": "./dist/index.js",
