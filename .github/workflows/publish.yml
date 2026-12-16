@@ -33,7 +33,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          registry-url: 'https://registry.npmjs.org'
           cache: npm
 
       - name: Install workspace
@@ -96,7 +95,10 @@ jobs:
           npm run validate:manifest
 
       - name: Publish to npm (OIDC Trusted Publishing)
-        run: npx changeset publish
+        run: |
+          npm install -g npm@latest
+          npm --version
+          npx changeset publish
 
       - name: Get version string
         id: version
