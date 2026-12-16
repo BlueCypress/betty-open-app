@@ -3,7 +3,7 @@
   "name": "betty-client",
   "displayName": "Betty Local",
   "description": "Installs the Betty Local AI agent — a full MemberJunction Loop agent backed by Betty Cloud's Public API (/betty/v1/*) with native MJ Docs/Slides/Sheets artifact tools, Explorer client tools, and policy-governed local data & agent delegation.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "license": "ISC",
   "icon": "fa-solid fa-book-open",
   "color": "#264FAF",
